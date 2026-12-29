@@ -1,0 +1,10 @@
+.*
+!.gitignore
+__pycache__/
+*.pyc
+outputs/
+*.safetensors
+*.pt
+*.bin
+*.jsonl
+data/private/

@@ -1,0 +1,151 @@
+"""Reject questionable records instead of silently rewriting the training set."""
+
+import hashlib
+import json
+import random
+import re
+import unicodedata
+from collections import Counter
+from difflib import SequenceMatcher
+
+from .benchmark import briefs, cases
+from .inference import prefix
+
+
+def clean(s):
+    return "\n".join(
+        " ".join(line.split()) for line in unicodedata.normalize("NFKC", s).splitlines()
+    ).strip()
+
+
+def key(text):
+    return " ".join(re.findall(r"\w+", text.casefold()))
+
+
+def prepare(path, version, seed):
+    if not path.is_file():
+        raise FileNotFoundError(f"Add reviewed JSONL to {path}. See data/README.md.")
+    raw = path.read_bytes()
+    rows = []
+    held = [key(s) for s in briefs + [c["prompt"] for c in cases()]]
+    seen = []
+    groups = {}
+    for n, line in enumerate(raw.decode().splitlines(), 1):
+        r = json.loads(line)
+        if not all(
+            isinstance(r.get(k), str) and r[k].strip()
+            for k in ("prompt", "answer", "family", "category", "source", "rights")
+        ):
+            raise ValueError(f"Missing provenance or text at row {n}")
+        if (
+            r.get("approved") is not True
+            or r.get("version") != version
+            or r.get("language") != "en"
+        ):
+            raise ValueError(f"Unreviewed or mismatched row {n}")
+        for k in ("prompt", "answer"):
+            s = r[k] = clean(r[k])
+            words = key(s).split()
+            if (
+                len(words) < 3
+                or max(Counter(words).values()) > max(3, len(words) * 0.35)
+                or re.search(
+                    r"@|https?://|www\.|(?:\d[ .()+-]*){7}|<\||\|>|(.)\1{5}",
+                    s,
+                    re.IGNORECASE,
+                )
+            ):
+                raise ValueError(f"PII, control token or quality risk at row {n}")
+            norm = key(s)
+            if any(
+                h in norm or SequenceMatcher(None, h, norm).ratio() > 0.88 for h in held
+            ):
+                raise ValueError(f"Benchmark overlap at row {n}")
+            for old in seen:
+                if norm == old or (
+                    abs(len(old) - len(norm)) < 0.2 * len(norm)
+                    and SequenceMatcher(None, old, norm).ratio() > 0.92
+                ):
+                    raise ValueError(f"Duplicate at row {n}")
+            seen.append(norm)
+        groups.setdefault(r["family"], []).append(r)
+        rows.append(r)
+    names = sorted(groups)
+    if len(names) < 10:
+        raise ValueError("Need at least ten independent families")
+    random.Random(seed).shuffle(names)
+    k = len(names) // 10
+    splits = {
+        s: [r for f in families for r in groups[f]]
+        for s, families in zip(
+            ("test", "validation", "train"),
+            (names[:k], names[k : k * 2], names[k * 2 :]),
+        )
+    }
+    return splits, {
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "version": version,
+        "counts": {s: len(v) for s, v in splits.items()},
+        "categories": dict(Counter(r["category"] for r in rows)),
+    }
+
+
+def encode(tok, row, limit):
+    text = prefix(tok, row["prompt"])
+    full = tok.apply_chat_template(
+        [
+            {"role": "user", "content": row["prompt"]},
+            {"role": "assistant", "content": row["answer"]},
+        ],
+        tokenize=False,
+    )
+    ids = tok.encode(full, add_special_tokens=False)
+    start = tok.encode(text, add_special_tokens=False)
+    if (
+        ids[: len(start)] != start
+        or tok.eos_token_id not in ids[len(start) :]
+        or len(ids) > limit
+    ):
+        raise ValueError(
+            "Template mismatch or example too long. Review before training."
+        )
+    return {
+        "input_ids": ids,
+        "attention_mask": [1] * len(ids),
+        "labels": [-100] * len(start) + ids[len(start) :],
+    }
+
+
+def seed_file(source, path):
+    instructions = {
+        "caption": "Write a short Instagram caption without hashtags.",
+        "hooks": "Give three distinct opening hooks, one per line.",
+        "x": "Write a wry X post in under 25 words.",
+        "story": "Write a tiny fictional scene with dialogue.",
+        "ad": "Write one short ad for this offer.",
+        "thread": "Write a two-post X thread, numbered on separate lines.",
+        "video": "Give a YouTube title and description on separate lines.",
+        "rewrite": "Rewrite as a casual message to a friend.",
+        "voice": "Turn these notes into a thoughtful first-person post.",
+        "linkedin": "Write a short reflective LinkedIn post in the first person.",
+    }
+    lines = []
+    for line in source.read_text().splitlines():
+        category, brief, answer = line.split("\t")
+        lines.append(
+            json.dumps(
+                {
+                    "prompt": instructions[category] + " " + brief,
+                    "answer": answer.replace("|", "\n"),
+                    "family": hashlib.sha256(brief.encode()).hexdigest(),
+                    "category": category,
+                    "source": "original synthetic draft",
+                    "rights": "private smoke test only",
+                    "language": "en",
+                    "approved": True,
+                    "version": "seed-v1",
+                }
+            )
+        )
+    path.write_text("\n".join(lines) + "\n")
+    return path

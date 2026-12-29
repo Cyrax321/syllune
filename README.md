@@ -1,0 +1,38 @@
+# Creative LFM
+
+[Open in Colab](https://colab.research.google.com/github/Cyrax321/creative-lfm/blob/main/notebooks/train_lfm_creative.ipynb) · [CPU results](reports/evaluation.md) · [Research](reports/research.md) · [Data](data/README.md)
+
+## First run
+
+1. Open the notebook while signed into GitHub as a collaborator. If Colab cannot open the private link, upload the downloaded ipynb using File → Upload notebook.
+2. Create a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) restricted to creative-lfm with Contents read-only. Store it as GITHUB_TOKEN under Colab's key icon. Enable notebook access. No HF_TOKEN is needed for public downloads.
+3. Pick a free GPU runtime. Run all with TRAIN = False. Mount Drive when prompted. Check section 12 for the receipt, compare the generated posts against the facts, and check MyDrive/creative-lfm/seed-01/preflight.json. Drive needs about 4 GiB of free space. Disk checks can miss account quotas.
+4. With the same GPU and revision, set TRAIN = True in section 1 and run all again. Sections 14–20 attach low-rank matrices, fit them, evaluate the best saved checkpoint and export both formats.
+
+The first experiment uses 64 original synthetic drafts across 32 independent scenarios. Each scenario stays within one split. There are 52 training, six validation and six reserved test rows. This checks the machinery. Six validation examples cannot establish real writing improvement. Use the [reviewed pilot contract](data/README.md) before scaling. The YAML uses one epoch, rank 8, learning rate 0.0001 and effective batch four. Two consecutive evaluations without improvement stop the run early.
+
+## Files in your private Drive run
+
+- merged/ contains standalone FP32 safetensors and tokenizer, about 920 MB. adapter/ needs the pinned instruction model.
+- checkpoint-*/ holds resume states. history.json and training.json record losses, settings and versions. The adapter hash folder contains blind.json. Its private key identifies the original for each row.
+- preflight.json, run.json and baseline.json identify the experiment. Reuse only your own trusted checkpoints.
+
+If disconnected, reopen the same notebook version, set REF to the original SHA, restore settings and run all with TRAIN enabled if the receipt exists. Auto recovery skips incomplete saves. Training keeps up to three checkpoints. Older training checkpoints rotate automatically. If no checkpoint survived, change EXPERIMENT and run preflight again. After OOM restart with MICRO = 1 and a new experiment. After a dependency conflict restart the Python session. Avoid changing the GPU type within an experiment. If Drive fills up, free space before retrying.
+
+## Use the standalone model
+
+From the checked-out project in Colab after mounting Drive, run the following.
+
+```python
+from src.inference import load, generate
+model, tokenizer = load(('/content/drive/MyDrive/creative-lfm/seed-01/merged', None))
+print(generate(model, tokenizer, 'Give two hooks about learning to mend a sock.')['answer'])
+```
+
+## Development and next experiments
+
+Use Python 3.12, PyTorch 2.8.0 for local CPU checks, or the supplied Colab CUDA PyTorch. Install requirements.txt, pytest and nbformat. Run `python -m pytest -q` and optionally `python -m tests.smoke` for an untrained save, merge and reload. `python -m src.cpu` repeats both CPU screens in a fresh output folder. Keep outputs local. Training is gated to Colab.
+
+The default ten cases cover social posts, hooks, captions, ads, video copy, fiction and rewriting. Set FULL_BENCHMARK = True in a new experiment for 100 writing cases and five controls. Compare the same prompts blind before adopting the adapter. After a useful merged model exists, test 8-bit then 4-bit copies on the intended inference device. Check file size, memory, latency, factual errors and blind preference against FP32. Preserve the original.
+
+No Hub publishing is enabled. See [license scope](LICENSE).

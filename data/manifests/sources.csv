@@ -1,0 +1,9 @@
+name,url,license,method,examples,category,quality,commercial_use,decision
+Quora,https://www.quora.com/about/tos,unverified,none,0,Q&A,authorship and privacy uncertain,unknown,exclude
+Reddit,https://redditinc.com/policies/developer-terms,platform terms,none,0,social,informal but high PII risk,no permission obtained,exclude
+OASST1,https://huggingface.co/datasets/OpenAssistant/oasst1,Apache-2.0 card,Hub splits,88838,conversation,multilingual message rows require thread and rights audit,conditional on provenance and notices,hold
+Tulu 3 SFT,https://huggingface.co/datasets/allenai/tulu-3-sft-mixture,mixed upstream,none,0,creative and instruction,mixed domains and synthetic provenance,uncleared,hold
+Project Gutenberg,https://www.gutenberg.org/policy/license.html,work and jurisdiction specific,manual title review,0,literature,historical register mismatch,check local copyright and trademark,hold
+Wikipedia,https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use,CC BY-SA with exceptions,revision review,0,articles,neutral register and attribution burden,conditional,hold
+Commissioned briefs,local://rights-ledger,negotiated written grant,direct,0,ads blogs and posts,best fit after editor review,pending contract,planned
+seed-v1,data/seed.tsv,original synthetic private trial,authored in project,64,ten writing formats,small pipeline test only,not cleared,private smoke test
