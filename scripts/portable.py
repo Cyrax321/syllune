@@ -49,7 +49,7 @@ def build(destination):
         book = nb.read(checkout / "notebooks/train_lfm_creative.ipynb", 4)
     book.metadata["accelerator"] = "GPU"
     book.metadata["colab"]["name"] = destination.name
-    book.cells[0].source = f"""## 1. Creative LFM · private Colab run
+    book.cells[0].source = f"""## 1. Syllune 1 · 230M Write · private Colab run
 
 Snapshot from [GitHub]({remote[:-4]}/commit/{sha}). The private source is included so this copy can run without a GitHub token. Keep the notebook private. Run through section 12 and inspect the preflight. Only then set TRAIN to True and run sections 13–21. Private Hub backup is separate."""
     book.cells[

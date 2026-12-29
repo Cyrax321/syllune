@@ -38,7 +38,7 @@ def seal(root):
     return hashes
 
 
-def upload(root, token, name="creative-lfm-230m"):
+def upload(root, token, name="Syllune-1-230M-Write"):
     if not token or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,90}", name):
         raise ValueError("Use a personal model name and a fresh HF_TOKEN.")
     identity = json.loads((root / "run.json").read_text())
@@ -74,7 +74,7 @@ base_model: {model}
 license: other
 pipeline_tag: text-generation
 ---
-# Creative LFM 230M
+# Syllune 1 · 230M Write
 
 Private noncommercial research checkpoint. Do not redistribute.
 The original Liquid AI model at revision {rev} was modified with LoRA supervised fine-tuning.
