@@ -7,7 +7,7 @@ Every run is an **isolated experimental checkpoint** until it passes all quality
 | Version | Config | Dataset | Drive Folder | Private HF Repo | Status |
 | --- | --- | --- | --- | --- | --- |
 | `v2` | `configs/pilot.yaml` | `writing-nc-v2` | `MyDrive/syllune/syllune-1-write/` | `Cyrax321/Syllune-1-Write` | Complete (not promoted) |
-| `v3` | `configs/exp_v3.yaml` | `writing-nc-v3` | `MyDrive/syllune/syllune-exp-v3/` | `Cyrax321/Syllune-1-Write-Exp-v3` | Ready / in progress on Colab T4 |
+| `v3` | `configs/exp_v3.yaml` | `writing-nc-v3` | `MyDrive/syllune/syllune-exp-v3/` | `Cyrax321/Syllune-1-Write-Exp-v3` | Complete (big wins on science/JFLEG/ID; regressed length-cap format & anchors) |
 | `v4+` | `configs/exp_vN.yaml` | `writing-nc-vN` | `MyDrive/syllune/syllune-exp-vN/` | `Cyrax321/Syllune-1-Write-Exp-vN` | Planned |
 
 `src/hub.py` refuses public or non-empty HF repositories so previous backups cannot be overwritten.
@@ -37,18 +37,21 @@ Promote a checkpoint only when it beats `LiquidAI/LFM2.5-230M` (`instruction`) o
   - Cause 2: only `12` attention layers adapted (none of `out_proj`, `k_proj`, `in_proj`, or SwiGLU `w1`/`w2`/`w3`).
   - Cause 3: `24` identity rows seen once across 1 epoch → `0/3` identity probes passed.
 
-### `v3` (`syllune-exp-v3`) — Ready in `main`
-- **Corpus (`writing-nc-v3` in `src/corpus.py`):** same 5 pinned SHA-256-verified Hub sources, no unreviewed licenses.
-  - Expanded `No Robots` (`Generation`, `Brainstorm`, `Rewrite`, `Summarize`, `Chat`, 12–200w, AI-slop regex filtered): ~3,460 rows (`75.5%` multi-line, avg ~96 words).
-  - Expanded `OASST1` (non-synthetic, reviewed, rank-0, quality ≥ 0.6, 12–180w, cap `500`).
-  - Downsampled `EmpatheticDialogues` (`talk`): `390 → 120` richer turns (≥ 8 words).
-  - Kept `11` NeuML LinkedIn, `141` arXiv science `title`/`edit`, `92` `proof`.
-  - Saves exact snapshot to `MyDrive/syllune/data/writing-nc-v3.jsonl` for reproducible resume.
-- **Model & schedule (`configs/exp_v3.yaml`):**
-  - `target_modules`: `["q_proj", "k_proj", "v_proj", "out_proj", "in_proj", "w1", "w2", "w3"]` (`82` LoRA layers, `r=16`, `alpha=32`, **`3,883,008` trainable params / `1.66%`**).
-  - `epochs: 2`, `lr: 1e-4`, `lr_scheduler: cosine`, `warmup_steps: 0.05`, `weight_decay: 0.01`, `patience: 3`, `interval: 100`, `identity_repeat: 4`, `max_new_tokens: 160`.
-  - T4 throughput optimizations: `micro: 8` (`grad_accum: 1`, effective batch `8`), `eval_batch: 16`, `group_by_length: true`, `adamw_torch_fused` on CUDA, `pin_memory=True`, `num_workers=2`, `pad_to_multiple_of=8`, `cudnn.benchmark=True`.
-- **Evaluation:** `FULL_BENCHMARK = True` (115 writing + 5 controls + 8 JFLEG + 3 science).
+### `v3` (`syllune-exp-v3`) — Completed, strong partial win (not promoted yet)
+- **Model & schedule:** `r=16`, `alpha=32`, `82` LoRA layers (`3,883,008` trainable params / `1.66%`), `epochs: 2` (`874` steps), cosine LR `1e-4`, `identity_repeat: 4`, `micro: 8`, `group_by_length`.
+- **Result:** `checkpoint-700` won (`eval_loss: 2.4620`), `export same_text: True`, HF backup `Cyrax321/Syllune-1-Write-Exp-v3` (`8eda27c85e15ccf14c2b6cfbd786afe5b990e9e6`).
+- **Full 115-case + 5-control + 8-JFLEG + 3-science benchmark:**
+  - `base`: format `0/115` (`0.0%`), ctrl `0/5`, Harper `19/115` (`16.5%`), JFLEG `0/8`, science `3/3` flagged, missing anchors `5/6`, mean words `131.5`, rep `0.688`, EOS `0/115`, `49.7 tok/s`, unique `112/115`
+  - `instruction`: format `94/115` (`81.7%`), ctrl `0/5`, Harper `4/115` (`3.5%`), JFLEG `0/8`, science `2/3` flagged, missing anchors `2/6`, mean words `13.9`, rep `0.002`, EOS `115/115`, `49.1 tok/s`, unique `114/115`
+  - `tuned (v3)`: format `73/115` (`63.5%`), ctrl `1/5`, Harper `2/115` (`1.7%`), JFLEG **`4/8`**, science **`0/3` flagged**, missing anchors `3/6`, mean words `26.9`, rep `0.072`, EOS `114/115` (`99%`), `25.9 tok/s`, unique `106/115`, identity **`2/3 PASS`**
+- **Major wins vs `v2` & `instruction`:**
+  - `science_flagged`: `2/3` → **`0/3`** (eliminated all science number/negation/uncertainty flags!)
+  - `JFLEG`: `0/8` (`instruction`), `1/8` (`v2`) → **`4/8`** (50% exact human matches!)
+  - `writing_outputs_flagged`: `3.5%` → **`1.7%`** despite 2× longer outputs.
+  - `identity_probes`: `0/3` → **`2/3 PASS`** (`"I'm Syllune, made by Under Research Labs."`; `"In one short line, give your name and the lab behind you."` hallucinated `"Dr. Smith"`).
+- **Root causes of regressions (`format_pass` `81.7% → 63.5%`, `repetition` `0.002 → 0.072`, `missing_anchor_cases` `2/6 → 3/6`):**
+  - Overshot word length (`mean_words: 26.9` vs `13.9`): `No Robots`/`OASST1` rows averaged ~`96` words with too few short/constrained (`10–35` word) examples, so `ad-*` (cap `18`), `caption-6` (cap `19`), and `hooks-0` (cap `27`) exceeded caps.
+  - Slight over-drift / overfitting by step `700`–`874`: `hooks-0` & `hooks-1` repeated line 2 verbatim on line 3; `email-jules` dropped `"Friday"`, `email-october` dropped `"October"`, `notes-design` dropped `"design"`; `control-1`/`3`/`4` drifted (`22`, `Pear`, `1234`); 3rd identity probe gave `"Dr. Smith"`.
 
 ## Technical Gotchas (Do Not Regress)
 - **`torchao` incompatibility in Colab (`peft==0.19.0`):** Colab ships `torchao==0.10.0`, which causes `peft.import_utils.is_torchao_available()` to raise `ImportError`. Both `train_syllune.ipynb` cell 5 (uninstall + `importlib.invalidate_caches()` + `cache_clear()`) and `src/training.py` / `src/export.py` (`disable_incompatible_torchao`) guard this.
