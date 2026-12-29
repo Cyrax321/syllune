@@ -1,6 +1,16 @@
+# Writing v2 screening
+
+Local CPU run on the unmodified instruction checkpoint. Greedy decoding, FP32, four threads, 96 new tokens. The 13 added requests are diagnostic and too few to estimate overall quality.
+
+- The first comment repeated the author's quilt announcement in the first person. The second made a generic observation about tomatoes. Both passed the keyword check. Ask blind readers whether the reply actually engages with the speaker.
+- Two of three science edits raised preservation warnings. One removed the sample size of 82. Another changed a possible explanation into an asserted cause. The third retained the interval and qualification.
+- Zero of eight JFLEG outputs exactly matched any of four human alternatives after basic normalization. One valid-looking correction fixed the tense of a verb. Others kept subject-verb errors or added explanations. An exact mismatch alone is inconclusive. This is a small custom diagnostic, not the official JFLEG score.
+
+Check the blind sheet for naturalness, grammar and preservation of facts. Offline lint counts include false positives. No fine-tuning result has been measured.
+
 # Original checkpoint screening
 
-Historical v1 results from commit ab30520. The current benchmark adds two writing requests for texting and tone. The results below exclude both new cases.
+Historical v1 results from commit ab30520. Later benchmark versions add texting, tone, comments, research edits and a separate grammar sample. The results below exclude those cases.
 
 Local CPU inference, no training. Both weight files matched their Hub SHA-256 hashes. See configs/pilot.yaml for exact revisions. Python 3.12.13, PyTorch 2.8.0, four threads, FP32, greedy decoding, left-padded batches of 16, 96 new tokens maximum. The base prompt ends with a response cue. The instruction model uses its own chat template. These numbers compare those two setups. Batching, padding and competing CPU work can change timing and outputs.
 

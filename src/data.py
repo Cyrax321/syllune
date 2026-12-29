@@ -8,6 +8,8 @@ import unicodedata
 from collections import Counter
 from difflib import SequenceMatcher
 
+import numpy as np
+
 from .benchmark import briefs, cases
 from .inference import prefix
 
@@ -32,13 +34,17 @@ def similar(a, b, threshold):
     )
 
 
-def prepare(path, version, seed):
+def prepare(path, version, seed, reserved=()):
     if not path.is_file():
         raise FileNotFoundError(f"Add reviewed JSONL to {path}. See data/README.md.")
     raw = path.read_bytes()
     rows = []
-    held = [key(s) for s in briefs + [c["prompt"] for c in cases()]]
+    held = [key(s) for s in briefs + [c["prompt"] for c in cases()] + list(reserved)]
     seen = []
+    # A shared-character count bounds the number of matched characters.
+    # Collisions only overestimate similarity. Confirm candidates with difflib.
+    hist = np.zeros((2 * len(raw.splitlines()), 64), dtype=np.int32)
+    sizes = np.zeros(len(hist), dtype=np.int32)
     groups = {}
     for n, line in enumerate(raw.decode().splitlines(), 1):
         r = json.loads(line)
@@ -69,12 +75,13 @@ def prepare(path, version, seed):
             norm = key(s)
             if any(h in norm or similar(h, norm, 0.88) for h in held):
                 raise ValueError(f"Benchmark overlap at row {n}")
-            for old in seen:
-                if norm == old or (
-                    abs(len(old) - len(norm)) < 0.2 * len(norm)
-                    and similar(old, norm, 0.92)
-                ):
-                    raise ValueError(f"Duplicate at row {n}")
+            idx = len(seen)
+            hist[idx] = np.bincount([ord(c) % 64 for c in norm], minlength=64)
+            sizes[idx] = len(norm)
+            bound = np.minimum(hist[idx], hist[:idx]).sum(axis=1)
+            for prior in np.flatnonzero(200 * bound > 92 * (sizes[:idx] + len(norm))):
+                if similar(seen[prior], norm, 0.92):
+                    raise ValueError(f"Duplicate at row {n} vs {int(prior) // 2 + 1}")
             seen.append(norm)
         groups.setdefault(r["family"], []).append(r)
         rows.append(r)

@@ -7,5 +7,8 @@ Project Gutenberg,https://www.gutenberg.org/policy/license.html,work and jurisdi
 Wikipedia,https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use,CC BY-SA with exceptions,revision review,0,articles,neutral register and attribution burden,conditional,hold
 Commissioned briefs,local://rights-ledger,negotiated written grant,direct,0,ads blogs and posts,best fit after editor review,pending contract,planned
 seed-v1,data/seed.tsv,original synthetic private trial,authored in project,64,ten writing formats,small pipeline test only,not cleared,private smoke test
-No Robots,https://huggingface.co/datasets/HuggingFaceH4/no_robots,CC-BY-NC-4.0,Hub train parquet,9500,writing,301 selected human demonstrations,no,private pilot
-NeuML,https://huggingface.co/datasets/NeuML/neuml-linkedin-202501,Apache-2.0,company export via Hub CSV,258,LinkedIn,12 excerpts from one brand,conditional on rights and notices,private pilot
+No Robots,https://huggingface.co/datasets/HuggingFaceH4/no_robots,CC-BY-NC-4.0,Hub train parquet,9500,writing,703 selected human demonstrations,no,private pilot
+NeuML,https://huggingface.co/datasets/NeuML/neuml-linkedin-202501,Apache-2.0,company export via Hub CSV,258,LinkedIn,11 excerpts from one brand,conditional on rights and notices,private pilot
+EmpatheticDialogues,https://huggingface.co/datasets/brianist/empathetic_dialogues,CC-BY-NC-4.0,train parquet,76673,conversation,390 paired openings,no,private pilot
+Common Pile arXiv,https://huggingface.co/datasets/common-pile/arxiv_papers_filtered,CC-BY-3.0 or CC-BY-4.0 selected,first 8 MiB shard zero,587,science,141 pairs from 81 papers,conditional on attribution and rights,private pilot
+JFLEG,https://huggingface.co/datasets/jhu-clsp/jfleg,CC-BY-NC-SA-4.0,validation parquet,755,grammar,8 selected with four references each,no,evaluation only

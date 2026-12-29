@@ -22,6 +22,7 @@ def runtime():
                 "tokenizers",
                 "huggingface-hub",
                 "pyarrow",
+                "harper-py",
             )
         },
         "gpu": torch.cuda.get_device_name() if gpu else None,
@@ -66,6 +67,9 @@ def blind(root, a, b):
                 "A": [x, y][swap]["answer"],
                 "B": [y, x][swap]["answer"],
                 "winner": "",
+                "naturalness": "",
+                "grammar": "",
+                "fact_preservation": "",
                 "comments": "",
             }
         )

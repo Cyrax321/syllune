@@ -37,14 +37,14 @@ def test_seed(tmp_path):
 
 
 def test_benchmark(tmp_path, monkeypatch):
-    assert len({c["prompt"] for c in benchmark.cases()}) == 107
+    assert len({c["prompt"] for c in benchmark.cases()}) == 112
     monkeypatch.setattr(
         benchmark,
         "generate",
         lambda *args: {"answer": "Nice.", "ended": True, "tokens": 1, "seconds": 1},
     )
     rows = benchmark.run(None, None, "instruction", tmp_path, 96, True)
-    assert len(rows) == 12
+    assert len(rows) == 17
     assert not next(r for r in rows if r["id"].startswith("thread"))["format_ok"]
 
 
@@ -119,3 +119,31 @@ def test_draft_constraints():
     assert not meets_limits("under 3 words.", "A sunny Sunday")
     assert not meets_limits("without hashtags", "Sunny #Sunday")
     assert not meets_limits("at most 5 characters", "Sunday")
+
+
+def test_quality():
+    from src import quality
+
+    assert quality.flags("This is an test of the the checker.")
+    source = "The mean fell from 8.4% to 6.1%. This may reflect variation."
+    assert not quality.science_check(source, source)
+    assert len(quality.science_check(source, "The change caused a fall to 6.1%.")) == 3
+    assert quality.science_check("No effect in -2.5%", "Effect in 2.5%")
+    assert quality.normalize("Hello , world .") == "Hello, world."
+    assert quality.normalize("a part") != quality.normalize("apart")
+    assert not quality.evidence(
+        {"answer": "It has an error.", "references": ["It has no errors."]}
+    )["reference_match"]
+
+
+def test_no_evaluation_training_records():
+    files = Path("data/manifests")
+    extra = json.loads((files / "extra.json").read_text())
+    assert not any("jfleg" in k for k in extra)
+    for ref, r in extra.items():
+        if ref.startswith(("title/", "edit/")):
+            assert r["family"] == "arxiv-" + ref.split("/")[1]
+        if ref.startswith("proof/"):
+            assert "no/" + ref.split("/")[1] not in json.loads(
+                (files / "writing.json").read_text()
+            )

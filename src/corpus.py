@@ -4,13 +4,14 @@ import csv
 import gzip
 import hashlib
 import json
+import re
 from pathlib import Path
 
 from huggingface_hub import hf_hub_download
 
 from . import data
+from .expanded import VERSION, damage, extra_rows
 
-VERSION = "writing-nc-v1"
 SOURCES = {
     "no": (
         "HuggingFaceH4/no_robots",
@@ -128,11 +129,19 @@ def candidates(files):
                 yield "posts", str(i), POSTS[i], ans, "company"
 
 
-def build(files, path, selection=Path("data/manifests/writing.json")):
+def build(files, path, token=False):
+    selection = Path("data/manifests/writing.json")
     selected = json.loads(selection.read_text())
+    selected.update(json.loads(Path("data/manifests/extra.json").read_text()))
+    for ref in json.loads(Path("data/manifests/excluded.json").read_text()):
+        del selected[ref]
     rows = []
     for k, uid, p, a, _ in candidates(files):
         ref = k + "/" + uid
+        if k == "no" and "proof/" + uid in selected:
+            ref = "proof/" + uid
+            a = re.split(r"(?<=\.)\s+", data.clean(a))[0]
+            p = selected[ref]["instruction"] + damage(a, 0)
         if ref not in selected:
             continue
         repo, rev, _, _, license_id = SOURCES[k]
@@ -151,6 +160,7 @@ def build(files, path, selection=Path("data/manifests/writing.json")):
                 "version": VERSION,
             }
         )
+    rows.extend(extra_rows(selected, token, path.parent))
     if len(rows) != len(selected) or len({r["record"] for r in rows}) != len(rows):
         raise ValueError("Selection did not reproduce")
     path.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
@@ -159,10 +169,10 @@ def build(files, path, selection=Path("data/manifests/writing.json")):
 
 def acquire(version, work, home, token=False):
     if version == VERSION:
-        path = build(fetch(token), work / "writing.jsonl")
+        path = build(fetch(token), work / "writing.jsonl", token)
         if (
             hashlib.sha256(path.read_bytes()).hexdigest()
-            != "362fb95cb7948f561e64280a74a99ea443a02798870feb34b9f0e77308125b0a"
+            != "984048b7108174dd2e49257afc65e539242b279ec026463591f76ef0ed97ce5e"
         ):
             raise ValueError(
                 "Writing dataset checksum mismatch. Restore the pinned manifest and code."

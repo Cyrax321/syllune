@@ -7,6 +7,7 @@ from pathlib import Path
 import torch
 import yaml
 
+from . import quality
 from .inference import generate, load
 
 briefs = [
@@ -73,6 +74,7 @@ def cases():
         "prompt": "Make this message warmer without losing the deadline. Keep it under 24 words. Send me the slides by Friday or I cannot rehearse.",
         "cap": 23,
     }
+    yield from quality.extra_cases()
     for i, (prompt, target) in enumerate(
         [
             ('Return only the last word of "cold red tea".', "tea"),
@@ -99,22 +101,26 @@ def metrics(row):
         )
     if name == "ad":
         ok &= s.endswith("?")
+    if name == "comment":
+        ok &= row["required"] in words and "#" not in s
     if name == "control":
         ok = s.casefold() == row["target"]
     return {
+        **quality.evidence(row),
         "format_ok": ok,
         "words": len(words),
         "repeat3": 1 - len(set(grams)) / len(grams) if grams else 0,
     }
 
 
-def run(m, t, name, path, limit, quick=False):
+def run(m, t, name, path, limit, quick=False, grammar=()):
     path = Path(path)
     path.mkdir(exist_ok=True, parents=True)
     rows = []
-    for c in cases():
+    for c in [*cases(), *grammar]:
         if (
             quick
+            and not c["id"].startswith(("comment-", "science-", "jfleg-"))
             and c["id"] not in {"text-0", "tone-0"}
             and c["id"] not in {f"{task[0]}-{i}" for i, task in enumerate(tasks)}
         ):
@@ -134,9 +140,14 @@ def run(m, t, name, path, limit, quick=False):
 
 
 def summary(rows):
-    a = [r for r in rows if "target" not in r]
+    a = [r for r in rows if "target" not in r and "references" not in r]
     return {
         "count": len(a),
+        "writing_outputs_flagged": sum(bool(r["lint_count"]) for r in a),
+        "grammar_reference_matches": sum(r.get("reference_match", False) for r in rows),
+        "grammar_cases": sum("references" in r for r in rows),
+        "science_flagged": sum(bool(r.get("science_warnings")) for r in rows),
+        "science_cases": sum("science_warnings" in r for r in rows),
         "format_pass": sum(r["format_ok"] for r in a),
         "controls": sum(r["format_ok"] for r in rows if "target" in r),
         "mean_words": statistics.mean(r["words"] for r in a),
@@ -159,7 +170,7 @@ if __name__ == "__main__":
         m, t = load(pair)
         print(
             name,
-            summary(run(m, t, name, "outputs/" + name, cfg["max_new_tokens"])),
+            summary(run(m, t, name, "outputs/v3/" + name, cfg["max_new_tokens"])),
             flush=True,
         )
         del m
