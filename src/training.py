@@ -127,6 +127,8 @@ def arguments(cfg, profile, root, bf16):
     if cfg.get("gradient_checkpointing"):
         kwargs["gradient_checkpointing"] = True
         kwargs["gradient_checkpointing_kwargs"] = {"use_reentrant": False}
+    if cfg.get("neftune_noise_alpha") is not None:
+        kwargs["neftune_noise_alpha"] = float(cfg["neftune_noise_alpha"])
     return TrainingArguments(
         output_dir=str(root),
         per_device_train_batch_size=b,

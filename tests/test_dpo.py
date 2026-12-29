@@ -87,5 +87,6 @@ def test_exp_v6_config():
     assert cfg["mode"] == "full_ft"
     assert cfg["max_length"] == 1024
     assert cfg["gradient_checkpointing"] is True
+    assert cfg["neftune_noise_alpha"] == 5.0
     assert cfg["dpo_r1"]["max_pairs"] == 1500
     assert cfg["dpo_r2"]["max_pairs"] == 1000

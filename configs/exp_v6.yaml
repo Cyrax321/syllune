@@ -8,6 +8,7 @@ seed: 46
 max_new_tokens: 160
 max_length: 1024
 gradient_checkpointing: true
+neftune_noise_alpha: 5.0
 lr: 0.000015
 lr_scheduler: cosine
 warmup_steps: 0.05
