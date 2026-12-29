@@ -22,7 +22,7 @@ Pilot on 256 reviewed training examples plus 32 validation and 32 test, one epoc
 
 ## Corpus plan
 
-[Source registry](../data/manifests/sources.csv) records candidates and exclusions. No third-party rows approved. Quora terms could not be verified. Require explicit collection, training and redistribution rights. Reddit requires separate permission for model training. Neither a public URL nor a dataset upload establishes rights. Keep source records and opt-outs. Prefer commissioned originals with written rights. Keep synthetic drafts separate until reviewed for factual fidelity, clichés, copied text and personal information.
+[Source registry](../data/manifests/sources.csv) records candidates and exclusions. The original plan predates the [private writing pilot](../data/README.md). Its current settings and source decisions supersede the planning estimates here. Quora terms could not be verified. Require explicit collection, training and redistribution rights. Reddit requires separate permission for model training. Neither a public URL nor a dataset upload establishes rights. Keep source records and opt-outs. Prefer commissioned originals with written rights. Keep synthetic drafts separate until reviewed for factual fidelity, clichés, copied text and personal information.
 
 Grow to 2,000 reviewed pairs only after the pilot. Aim for 25% rewrites, tone and rough notes, 20% X and hooks, 15% LinkedIn and personal branding, 10% Instagram, 10% YouTube, 10% marketing and 10% short fiction and dialogue. Cross-tag 15% for variations. Split 80/10/10 by underlying brief and source family after clustering near duplicates. Quarantine benchmark overlaps before splitting. Reserve private test cases for final selection.
 

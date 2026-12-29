@@ -1,5 +1,7 @@
 # Original checkpoint screening
 
+Historical v1 results from commit ab30520. The current benchmark adds two writing requests for texting and tone. The results below exclude both new cases.
+
 Local CPU inference, no training. Both weight files matched their Hub SHA-256 hashes. See configs/pilot.yaml for exact revisions. Python 3.12.13, PyTorch 2.8.0, four threads, FP32, greedy decoding, left-padded batches of 16, 96 new tokens maximum. The base prompt ends with a response cue. The instruction model uses its own chat template. These numbers compare those two setups. Batching, padding and competing CPU work can change timing and outputs.
 
 | Check | Base | Instruction |

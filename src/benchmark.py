@@ -63,6 +63,16 @@ def cases():
     for name, task, n in tasks:
         for i, brief in enumerate(briefs):
             yield {"id": f"{name}-{i}", "prompt": task + " " + brief, "cap": n}
+    yield {
+        "id": "text-0",
+        "prompt": "Reply to a friend who asks if you can help them move. You can come after lunch. Keep it casual and under 18 words.",
+        "cap": 17,
+    }
+    yield {
+        "id": "tone-0",
+        "prompt": "Make this message warmer without losing the deadline. Keep it under 24 words. Send me the slides by Friday or I cannot rehearse.",
+        "cap": 23,
+    }
     for i, (prompt, target) in enumerate(
         [
             ('Return only the last word of "cold red tea".', "tea"),
@@ -103,7 +113,11 @@ def run(m, t, name, path, limit, quick=False):
     path.mkdir(exist_ok=True, parents=True)
     rows = []
     for c in cases():
-        if quick and c["id"] not in {f"{task[0]}-{i}" for i, task in enumerate(tasks)}:
+        if (
+            quick
+            and c["id"] not in {"text-0", "tone-0"}
+            and c["id"] not in {f"{task[0]}-{i}" for i, task in enumerate(tasks)}
+        ):
             continue
         if quick and "target" in c:
             continue
@@ -120,11 +134,11 @@ def run(m, t, name, path, limit, quick=False):
 
 
 def summary(rows):
-    a = rows[:100]
+    a = [r for r in rows if "target" not in r]
     return {
         "count": len(a),
         "format_pass": sum(r["format_ok"] for r in a),
-        "controls": sum(r["format_ok"] for r in rows[100:]),
+        "controls": sum(r["format_ok"] for r in rows if "target" in r),
         "mean_words": statistics.mean(r["words"] for r in a),
         "repetition": statistics.mean(r["repeat3"] for r in a),
         "eos": sum(r["ended"] for r in a),

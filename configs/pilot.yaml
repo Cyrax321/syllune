@@ -1,12 +1,12 @@
 models:
   instruction: [LiquidAI/LFM2.5-230M, 40cb2ad3b3044d5a41eee083a6103c8b523afa45]
   base: [LiquidAI/LFM2.5-230M-Base, 9d2be5519834990d30996f878b6771cccbd24f2c]
-dataset: seed-v1
-experiment: seed-01
+dataset: writing-nc-v1
+experiment: writing-nc-01
 seed: 42
 max_new_tokens: 96
 rank: 8
 lr: 0.0001
-batch: 4
+batch: 8
 epochs: 1
-interval: 4
+interval: 8

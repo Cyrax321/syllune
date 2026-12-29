@@ -11,7 +11,7 @@ from src import benchmark, data, session, training
 def test_notebook():
     book = nbformat.read("notebooks/train_lfm_creative.ipynb", 4)
     nbformat.validate(book)
-    assert len(book.cells) == 44
+    assert len(book.cells) == 46
     assert "TRAIN = False" in book.cells[1].source
     for c in book.cells[1::2]:
         compile(c.source, "cell", "exec")
@@ -37,14 +37,14 @@ def test_seed(tmp_path):
 
 
 def test_benchmark(tmp_path, monkeypatch):
-    assert len({c["prompt"] for c in benchmark.cases()}) == 105
+    assert len({c["prompt"] for c in benchmark.cases()}) == 107
     monkeypatch.setattr(
         benchmark,
         "generate",
         lambda *args: {"answer": "Nice.", "ended": True, "tokens": 1, "seconds": 1},
     )
     rows = benchmark.run(None, None, "instruction", tmp_path, 96, True)
-    assert len(rows) == 10
+    assert len(rows) == 12
     assert not next(r for r in rows if r["id"].startswith("thread"))["format_ok"]
 
 
@@ -83,3 +83,39 @@ def test_guards(tmp_path):
     assert [training.plan(i)["micro"] for i in (8, 12, 16)] == [1, 2, 4]
     with pytest.raises(RuntimeError, match="Colab"):
         training.train(None, None, None, None, None, tmp_path, "auto")
+
+
+def test_writing_manifest():
+    import yaml
+
+    from src.corpus import VERSION
+
+    cfg = yaml.safe_load(Path("configs/pilot.yaml").read_text())
+    assert cfg["dataset"] == VERSION
+    selected = json.loads(Path("data/manifests/writing.json").read_text())
+    assert len(selected) == 320
+    assert {k.split("/")[0] for k in selected} == {"posts", "no", "oasst"}
+    assert {v["family"] for k, v in selected.items() if k.startswith("posts/")} == {
+        "neuml"
+    }
+    assert {
+        "instagram",
+        "linkedin",
+        "x",
+        "text",
+        "social",
+        "story",
+        "copy",
+        "rewrite",
+        "video",
+        "poetry",
+    } == {v["category"] for v in selected.values()}
+
+
+def test_draft_constraints():
+    from src.inference import meets_limits
+
+    assert meets_limits("under 3 words. No hashtags.", "Sunny Sunday")
+    assert not meets_limits("under 3 words.", "A sunny Sunday")
+    assert not meets_limits("without hashtags", "Sunny #Sunday")
+    assert not meets_limits("at most 5 characters", "Sunday")

@@ -21,6 +21,7 @@ def runtime():
                 "PyYAML",
                 "tokenizers",
                 "huggingface-hub",
+                "pyarrow",
             )
         },
         "gpu": torch.cuda.get_device_name() if gpu else None,

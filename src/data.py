@@ -22,6 +22,16 @@ def key(text):
     return " ".join(re.findall(r"\w+", text.casefold()))
 
 
+def similar(a, b, threshold):
+    # SequenceMatcher upper bounds avoid expensive alignments for unrelated rows.
+    matcher = SequenceMatcher(None, a, b)
+    return (
+        matcher.real_quick_ratio() > threshold
+        and matcher.quick_ratio() > threshold
+        and matcher.ratio() > threshold
+    )
+
+
 def prepare(path, version, seed):
     if not path.is_file():
         raise FileNotFoundError(f"Add reviewed JSONL to {path}. See data/README.md.")
@@ -57,14 +67,12 @@ def prepare(path, version, seed):
             ):
                 raise ValueError(f"PII, control token or quality risk at row {n}")
             norm = key(s)
-            if any(
-                h in norm or SequenceMatcher(None, h, norm).ratio() > 0.88 for h in held
-            ):
+            if any(h in norm or similar(h, norm, 0.88) for h in held):
                 raise ValueError(f"Benchmark overlap at row {n}")
             for old in seen:
                 if norm == old or (
                     abs(len(old) - len(norm)) < 0.2 * len(norm)
-                    and SequenceMatcher(None, old, norm).ratio() > 0.92
+                    and similar(old, norm, 0.92)
                 ):
                     raise ValueError(f"Duplicate at row {n}")
             seen.append(norm)
@@ -87,6 +95,7 @@ def prepare(path, version, seed):
         "version": version,
         "counts": {s: len(v) for s, v in splits.items()},
         "categories": dict(Counter(r["category"] for r in rows)),
+        "sources": dict(Counter(r["source"] for r in rows)),
     }
 
 
