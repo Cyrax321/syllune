@@ -7,6 +7,7 @@ from .hub import seal
 from .identity import PROBES, matches
 from .inference import generate, load
 from .session import save
+from .training import disable_incompatible_torchao
 
 
 def export(root, pair, token, prompt):
@@ -14,6 +15,7 @@ def export(root, pair, token, prompt):
     gc.collect()
     torch.cuda.empty_cache()
     m, t = load(pair, token=token)
+    disable_incompatible_torchao(m)
     a = PeftModel.from_pretrained(m, root / "adapter").eval()
     example = generate(a, t, prompt, limit=32)
     merged = a.merge_and_unload(safe_merge=True)

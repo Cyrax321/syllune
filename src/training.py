@@ -72,9 +72,26 @@ def recover(root, requested="auto"):
     return None
 
 
+def disable_incompatible_torchao(model):
+    if getattr(model, "quantization_method", None) == "torchao":
+        return
+    from peft import import_utils as peft_imports
+    from peft.tuners.lora import torchao as lora_torchao
+
+    try:
+        peft_imports.is_torchao_available()
+    except ImportError as exc:
+        if "torchao" not in str(exc).lower():
+            raise
+        if hasattr(peft_imports.is_torchao_available, "cache_clear"):
+            peft_imports.is_torchao_available.cache_clear()
+        lora_torchao.is_torchao_available = lambda: False
+
+
 def adapter(model, cfg):
     set_seed(cfg["seed"])
     model.config.use_cache = False
+    disable_incompatible_torchao(model)
     m = get_peft_model(
         model,
         LoraConfig(

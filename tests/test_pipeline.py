@@ -85,6 +85,36 @@ def test_guards(tmp_path):
         training.train(None, None, None, None, None, tmp_path, "auto")
 
 
+def test_disable_incompatible_torchao(monkeypatch):
+    from peft import import_utils as peft_imports
+    from peft.tuners.lora import torchao as lora_torchao
+
+    def bad_torchao():
+        raise ImportError(
+            "Found an incompatible version of torchao. Found version 0.10.0, "
+            "but only versions above 0.16.0 are supported"
+        )
+
+    def unrelated_error():
+        raise ImportError("missing unrelated package")
+
+    monkeypatch.setattr(peft_imports, "is_torchao_available", bad_torchao)
+    monkeypatch.setattr(lora_torchao, "is_torchao_available", bad_torchao)
+
+    training.disable_incompatible_torchao(SimpleNamespace())
+    assert lora_torchao.is_torchao_available() is False
+
+    monkeypatch.setattr(lora_torchao, "is_torchao_available", bad_torchao)
+    training.disable_incompatible_torchao(
+        SimpleNamespace(quantization_method="torchao")
+    )
+    assert lora_torchao.is_torchao_available is bad_torchao
+
+    monkeypatch.setattr(peft_imports, "is_torchao_available", unrelated_error)
+    with pytest.raises(ImportError, match="unrelated"):
+        training.disable_incompatible_torchao(SimpleNamespace())
+
+
 def test_writing_manifest():
     import yaml
 
