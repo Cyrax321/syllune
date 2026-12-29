@@ -2,7 +2,17 @@
 
 Syllune is the model family. The first planned checkpoint, `Syllune-1-Write`, is a writing adaptation of Liquid AI’s 230M instruction checkpoint. Syllune 1 Write is made by Under Research Labs. The project and Drive folder are named syllune.
 
-[Open in Colab](https://colab.research.google.com/github/Cyrax321/syllune/blob/main/notebooks/train_syllune.ipynb) · [CPU results](reports/evaluation.md) · [Research](reports/research.md) · [Data](data/README.md)
+[Open in Colab](https://colab.research.google.com/github/Cyrax321/syllune/blob/main/notebooks/train_syllune.ipynb) · [Experiments](EXPERIMENTS.md) · [Evaluation & Figures](reports/evaluation.md) · [Research](reports/research.md) · [Data](data/README.md)
+
+## Experimental runs
+
+| Version | Private HF repo | Config | Format pass | Sci flagged | JFLEG | Harper lint | Identity |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `v2` | `Cyrax321/Syllune-1-Write` (`70180fa`) | `configs/pilot.yaml` | 81.0% *(n=21)* | 2/3 | 1/8 | 0.0% | 0/3 |
+| `v3` | `Cyrax321/Syllune-1-Write-Exp-v3` (`8eda27c`) | `configs/exp_v3.yaml` | 63.5% *(n=115)* | **0/3** | **4/8** | 1.7% | **2/3** |
+| `v4` | `Cyrax321/Syllune-1-Write-Exp-v4` (`271911b`) | `configs/exp_v4.yaml` | 68.7% *(n=115)* | **0/3** | **4/8** | **0.9%** | 0/3 |
+
+See [EXPERIMENTS.md](EXPERIMENTS.md) and [reports/evaluation.md](reports/evaluation.md) for the full ablation tables, McNemar stats, and charts.
 
 ## First run
 

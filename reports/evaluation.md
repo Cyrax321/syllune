@@ -1,3 +1,41 @@
+# Experimental Ablations (`v2` → `v3` → `v4`)
+
+All trained checkpoints are isolated experimental runs stored privately on Google Drive and Hugging Face. Baseline metrics below were evaluated on Colab T4 (`torch 2.14.1+cu130`, `transformers 5.5.4`, `peft 0.19.0`, greedy decoding).
+
+![Syllune Ablation Study: Base vs Instruction vs LoRA Iterations](figures/ablation_v2_v3_v4.png)
+
+## Full Benchmark (Wilson 95% CI on `format_pass`)
+
+| Model | N | Format pass (95% CI) | Controls | Harper lint | JFLEG exact | Science flagged | Missing anchors | Mean words | 3-gram rep | Eval loss | Identity probes | Private HF commit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `base` | 115 | 0.0% `[0.0, 3.2]` | 0/5 | 16.5% | 0/8 | 3/3 | 5/6 | 131.5 | 0.688 | — | — | — |
+| `instruction` | 115 | **81.7%** `[73.7, 87.7]` | 0/5 | 3.5% | 0/8 | 2/3 | **2/6** | 13.9 | **0.002** | — | — | — |
+| `syllune-1-write` (`v2`) | 21 | 81.0% `[60.0, 92.3]` | 0/5 | 0.0% | 1/8 | 2/3 | 1/3 | 9.6 | 0.000 | **2.3339** | 0/3 | `70180fa` |
+| `syllune-exp-v3` (`v3`) | 115 | 63.5% `[54.4, 71.7]` | 1/5 | 1.7% | **4/8** | **0/3** | 3/6 | 26.9 | 0.072 | 2.4620 | **2/3** | `8eda27c` |
+| `syllune-exp-v4` (`v4`) | 115 | 68.7% `[59.7, 76.5]` | **2/5** | **0.9%** | **4/8** | **0/3** | **2/6** | 19.7 | 0.040 | 2.4103 | 0/3 | `271911b` |
+
+## Strict Shared Subset (`21` writing + `8` JFLEG = `29` IDs)
+
+| Model | Format | Harper lint | JFLEG | Science flagged | Missing anchors | Mean words | 3-gram rep |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` | 0/21 (0%) | 19.0% | 0/8 | 3/3 | 3/3 | 137.2 | 0.799 |
+| `instruction` | **17/21 (81%)** | 4.8% | 0/8 | 2/3 | 1/3 | 15.3 | 0.000 |
+| `syllune-1-write` (`v2`) | **17/21 (81%)** | **0.0%** | 1/8 | 2/3 | 1/3 | 9.6 | 0.000 |
+| `syllune-exp-v3` (`v3`) | 14/21 (67%) | **0.0%** | **4/8** | **0/3** | 1/3 | 23.2 | 0.067 |
+| `syllune-exp-v4` (`v4`) | 16/21 (76%) | **0.0%** | **4/8** | **0/3** | 1/3 | 18.3 | 0.039 |
+
+## Paired McNemar (`format_pass`: tuned vs `instruction`)
+
+- `syllune-1-write` (`v2`): `wins=3, losses=3, n=21, exact p=1.0`
+- `syllune-exp-v3` (`v3`): `wins=10, losses=31, n=115, exact p=0.00145`
+- `syllune-exp-v4` (`v4`): `wins=10, losses=25, n=115, exact p=0.01667`
+
+Earlier `v2` vs `v3` diagnostic chart (with throughput):
+
+![Earlier Syllune v2 vs v3 Comparison](figures/comparison_v2_v3.png)
+
+See [EXPERIMENTS.md](../EXPERIMENTS.md) for full run configurations, failure analyses, and next-step plans.
+
 # Writing v2 screening
 
 Local CPU run on the unmodified instruction checkpoint. Greedy decoding, FP32, four threads, 96 new tokens. The 13 added requests are diagnostic and too few to estimate overall quality.

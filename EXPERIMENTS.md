@@ -13,6 +13,10 @@ Every run is an **isolated experimental checkpoint** until it passes all quality
 
 `src/hub.py` refuses public or non-empty HF repositories so previous backups cannot be overwritten.
 
+Figures and tables are also tracked in [reports/evaluation.md](reports/evaluation.md):
+- [ablation_v2_v3_v4.png](reports/figures/ablation_v2_v3_v4.png) — 4-panel `v2`/`v3`/`v4` ablation chart
+- [comparison_v2_v3.png](reports/figures/comparison_v2_v3.png) — earlier `v2` vs `v3` throughput & rate chart
+
 ## Ready-to-Ship Quality Bar (Promotion Gates)
 
 Promote a checkpoint only when it beats `LiquidAI/LFM2.5-230M` (`instruction`) on the **full 128-case benchmark** (`FULL_BENCHMARK = True`):
