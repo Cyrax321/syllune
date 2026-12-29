@@ -40,11 +40,13 @@ def prepare(path, version, seed, reserved=()):
     raw = path.read_bytes()
     rows = []
     held = [key(s) for s in briefs + [c["prompt"] for c in cases()] + list(reserved)]
+    held_words = [set(h.split()) for h in held]
     seen = []
-    # A shared-character count bounds the number of matched characters.
-    # Collisions only overestimate similarity. Confirm candidates with difflib.
+    # Keep the fast vectorized character histogram check for smaller corpora,
+    # and add a cheap length + word-overlap filter before SequenceMatcher.
     hist = np.zeros((2 * len(raw.splitlines()), 64), dtype=np.int32)
     sizes = np.zeros(len(hist), dtype=np.int32)
+    word_sets = []
     groups = {}
     for n, line in enumerate(raw.decode().splitlines(), 1):
         r = json.loads(line)
@@ -73,16 +75,33 @@ def prepare(path, version, seed, reserved=()):
             ):
                 raise ValueError(f"PII, control token or quality risk at row {n}")
             norm = key(s)
-            if any(h in norm or similar(h, norm, 0.88) for h in held):
-                raise ValueError(f"Benchmark overlap at row {n}")
+            wset = set(words)
+            for h, hw in zip(held, held_words, strict=True):
+                if h in norm:
+                    raise ValueError(f"Benchmark overlap at row {n}")
+                if (
+                    len(hw) > 2
+                    and 2 * len(wset & hw) >= 0.6 * (len(wset) + len(hw))
+                    and similar(h, norm, 0.88)
+                ):
+                    raise ValueError(f"Benchmark overlap at row {n}")
             idx = len(seen)
             hist[idx] = np.bincount([ord(c) % 64 for c in norm], minlength=64)
             sizes[idx] = len(norm)
-            bound = np.minimum(hist[idx], hist[:idx]).sum(axis=1)
-            for prior in np.flatnonzero(200 * bound > 92 * (sizes[:idx] + len(norm))):
-                if similar(seen[prior], norm, 0.92):
-                    raise ValueError(f"Duplicate at row {n} vs {int(prior) // 2 + 1}")
+            if idx:
+                bound = np.minimum(hist[idx], hist[:idx]).sum(axis=1)
+                for prior in np.flatnonzero(200 * bound > 92 * (sizes[:idx] + len(norm))):
+                    pwset = word_sets[prior]
+                    if (
+                        len(wset) > 2
+                        and len(pwset) > 2
+                        and 2 * len(wset & pwset) < 0.7 * (len(wset) + len(pwset))
+                    ):
+                        continue
+                    if similar(seen[prior], norm, 0.92):
+                        raise ValueError(f"Duplicate at row {n} vs {int(prior) // 2 + 1}")
             seen.append(norm)
+            word_sets.append(wset)
         groups.setdefault(r["family"], []).append(r)
         rows.append(r)
     names = sorted(groups)

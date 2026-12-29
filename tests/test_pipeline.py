@@ -130,6 +130,8 @@ def test_exp_v3_config_and_filters(tmp_path):
     assert args.lr_scheduler_type.value == "cosine"
     assert args.warmup_steps == 0.05
     assert args.weight_decay == 0.01
+    assert args.train_sampling_strategy == "group_by_length"
+    assert training.plan(13.5, 8)["micro"] == 8
 
     assert is_clean_v3_pair(
         "Write three distinct hooks about repairing a bicycle.",

@@ -20,10 +20,10 @@ def plan(free, micro=None):
     if free < 8:
         raise RuntimeError("Need 8 GiB free GPU memory for the pilot")
     default = 4 if free >= 16 else 2 if free >= 12 else 1
-    if micro is not None and micro not in (1, 2, 4):
-        raise ValueError("Use 1, 2 or 4")
+    if micro is not None and micro not in (1, 2, 4, 8):
+        raise ValueError("Use 1, 2, 4 or 8")
     return {
-        "micro": min(default, micro or default),
+        "micro": micro if micro is not None and micro == 8 and free >= 12 else min(default, micro or default),
         "length": 512 if free >= 12 else 256,
     }
 
@@ -115,20 +115,27 @@ def adapter(model, cfg):
 def arguments(cfg, profile, root, bf16):
     b = profile["micro"]
     assert cfg["batch"] % b == 0
+    on_cuda = torch.cuda.is_available()
+    kwargs = {}
+    if cfg.get("group_by_length"):
+        kwargs["train_sampling_strategy"] = "group_by_length"
+    if on_cuda:
+        kwargs["dataloader_pin_memory"] = True
+        kwargs["dataloader_num_workers"] = cfg.get("num_workers", 2)
     return TrainingArguments(
         output_dir=str(root),
         per_device_train_batch_size=b,
-        per_device_eval_batch_size=1,
+        per_device_eval_batch_size=cfg.get("eval_batch", 16 if on_cuda else 1),
         gradient_accumulation_steps=cfg["batch"] // b,
         learning_rate=cfg["lr"],
         weight_decay=cfg.get("weight_decay", 0.0),
         num_train_epochs=cfg["epochs"],
-        optim="adamw_torch",
+        optim=cfg.get("optim", "adamw_torch_fused" if on_cuda else "adamw_torch"),
         lr_scheduler_type=cfg.get("lr_scheduler", "linear"),
         warmup_steps=cfg.get("warmup_steps", 1),
         bf16=bf16,
         fp16=not bf16,
-        logging_steps=1,
+        logging_steps=cfg.get("logging_steps", 1),
         eval_strategy="steps",
         save_strategy="steps",
         eval_steps=cfg["interval"],
@@ -140,6 +147,7 @@ def arguments(cfg, profile, root, bf16):
         seed=cfg["seed"],
         report_to="none",
         restore_callback_states_from_checkpoint=True,
+        **kwargs,
     )
 
 
@@ -152,6 +160,8 @@ def train(model, tok, encoded, cfg, profile, root, resume):
         raise RuntimeError("Training requires Colab CUDA and mounted Drive")
     if shutil.disk_usage(root).free < 2 * 2**30:
         raise RuntimeError("Drive needs 2 GiB free")
+    torch.backends.cudnn.benchmark = True
+    torch.set_float32_matmul_precision("high")
     checkpoint = recover(root, resume)
     trainer = Trainer(
         model=model,
@@ -159,7 +169,9 @@ def train(model, tok, encoded, cfg, profile, root, resume):
         train_dataset=encoded["train"],
         eval_dataset=encoded["validation"],
         processing_class=tok,
-        data_collator=DataCollatorForSeq2Seq(tok, label_pad_token_id=-100),
+        data_collator=DataCollatorForSeq2Seq(
+            tok, label_pad_token_id=-100, pad_to_multiple_of=8
+        ),
         callbacks=[
             Seal(),
             EarlyStoppingCallback(early_stopping_patience=cfg.get("patience", 2)),

@@ -233,34 +233,82 @@ def build_v3(files, path, token=False, reserved=(), talk_cap=120, oasst_cap=500)
         data.key(s)
         for s in briefs + [c["prompt"] for c in cases()] + list(reserved)
     ]
+    held_words = [set(h.split()) for h in held]
+    cap = 16000
+    hist = np.zeros((cap, 64), dtype=np.int32)
+    sizes = np.zeros(cap, dtype=np.int32)
     seen = []
-    hist_list = []
-    sizes_list = []
+    word_sets = []
+    exact_seen = set()
+
+    def is_dup(norm, wset, extra_seen, extra_wsets, extra_hist, extra_sizes):
+        if norm in exact_seen:
+            return True
+        idx = len(seen)
+        h = np.bincount([ord(c) % 64 for c in norm], minlength=64).astype(np.int32)
+        if idx:
+            bound = np.minimum(h, hist[:idx]).sum(axis=1)
+            for prior in np.flatnonzero(200 * bound > 92 * (sizes[:idx] + len(norm))):
+                pwset = word_sets[prior]
+                if (
+                    len(wset) > 2
+                    and len(pwset) > 2
+                    and 2 * len(wset & pwset) < 0.7 * (len(wset) + len(pwset))
+                ):
+                    continue
+                if data.similar(seen[prior], norm, 0.92):
+                    return True
+        for prev, pwset, ph, ps in zip(
+            extra_seen, extra_wsets, extra_hist, extra_sizes, strict=True
+        ):
+            if 200 * np.minimum(h, ph).sum() > 92 * (ps + len(norm)):
+                if (
+                    len(wset) > 2
+                    and len(pwset) > 2
+                    and 2 * len(wset & pwset) < 0.7 * (len(wset) + len(pwset))
+                ):
+                    continue
+                if data.similar(prev, norm, 0.92):
+                    return True
+        extra_seen.append(norm)
+        extra_wsets.append(wset)
+        extra_hist.append(h)
+        extra_sizes.append(len(norm))
+        return False
 
     def accept_dedup(p, a):
+        nonlocal hist, sizes
         norms = [data.key(p), data.key(a)]
+        extra_seen, extra_wsets, extra_hist, extra_sizes = [], [], [], []
         for norm in norms:
-            if any(h in norm or data.similar(h, norm, 0.88) for h in held):
+            wset = set(norm.split())
+            for h, hw in zip(held, held_words, strict=True):
+                if h in norm:
+                    return False
+                if (
+                    len(hw) > 2
+                    and 2 * len(wset & hw) >= 0.6 * (len(wset) + len(hw))
+                    and data.similar(h, norm, 0.88)
+                ):
+                    return False
+            if is_dup(norm, wset, extra_seen, extra_wsets, extra_hist, extra_sizes):
                 return False
-        local_seen = list(seen)
-        local_hist = list(hist_list)
-        local_sizes = list(sizes_list)
-        for norm in norms:
-            h = np.bincount([ord(c) % 64 for c in norm], minlength=64).astype(np.int32)
-            size = len(norm)
-            if local_hist:
-                prev_hist = np.stack(local_hist, axis=0)
-                prev_sizes = np.asarray(local_sizes, dtype=np.int32)
-                bound = np.minimum(h, prev_hist).sum(axis=1)
-                for prior in np.flatnonzero(200 * bound > 92 * (prev_sizes + size)):
-                    if data.similar(local_seen[prior], norm, 0.92):
-                        return False
-            local_seen.append(norm)
-            local_hist.append(h)
-            local_sizes.append(size)
-        seen[:] = local_seen
-        hist_list[:] = local_hist
-        sizes_list[:] = local_sizes
+        for norm, wset, h, size in zip(
+            extra_seen, extra_wsets, extra_hist, extra_sizes, strict=True
+        ):
+            idx = len(seen)
+            if idx >= len(hist):
+                hist_new = np.zeros((len(hist) * 2, 64), dtype=np.int32)
+                hist_new[: len(hist)] = hist
+                hist = hist_new
+                sizes_new = np.zeros(len(sizes) * 2, dtype=np.int32)
+                sizes_new[: len(sizes)] = sizes
+                sizes = sizes_new
+            hist[idx] = h
+            sizes[idx] = size
+            seen.append(norm)
+            word_sets.append(wset)
+            exact_seen.add(norm)
         return True
 
     def make_row(p, a, family, category, source, revision, ref, rights, extra=None):
