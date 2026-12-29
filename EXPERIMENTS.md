@@ -9,12 +9,14 @@ Every run is an **isolated experimental checkpoint** until it passes all quality
 | `v2` | `configs/pilot.yaml` | `writing-nc-v2` | `MyDrive/syllune/syllune-1-write/` | `Cyrax321/Syllune-1-Write` | Complete (not promoted) |
 | `v3` | `configs/exp_v3.yaml` | `writing-nc-v3` | `MyDrive/syllune/syllune-exp-v3/` | `Cyrax321/Syllune-1-Write-Exp-v3` | Complete (science 0/3, JFLEG 4/8, ID 2/3; format 63.5% due to length overshoot) |
 | `v4` | `configs/exp_v4.yaml` | `writing-nc-v4` | `MyDrive/syllune/syllune-exp-v4/` | `Cyrax321/Syllune-1-Write-Exp-v4` | Complete (best overall quality: sci 0/3, JFLEG 4/8, lint 0.9%, ctrl 2/5, missA 2/6; format 68.7%, ID 0/3) |
-| `v5+` | `configs/exp_vN.yaml` | `writing-nc-vN` | `MyDrive/syllune/syllune-exp-vN/` | `Cyrax321/Syllune-1-Write-Exp-vN` | Planned (DPO quality/format alignment + 1024 ctx + identity fix) |
+| `v4b` | Stage-2 polish on `v4` | unified `identity.py` + `v4` replay | `MyDrive/syllune/syllune-exp-v4b/` | `Cyrax321/Syllune-1-Write-Exp-v4b` | Complete (`ID 3/3 PASS`, sci 0/3; high-LR Stage-2 regressed lint 0.9%→23.5% & ctrl 2/5→0/5) |
+| `v5+` | `configs/exp_vN.yaml` | `writing-nc-vN` | `MyDrive/syllune/syllune-exp-vN/` | `Cyrax321/Syllune-1-Write-Exp-vN` | Planned (joint unified identity + DPO quality/format alignment + 1024 ctx) |
 
 `src/hub.py` refuses public or non-empty HF repositories so previous backups cannot be overwritten.
 
 Figures and tables are also tracked in [reports/evaluation.md](reports/evaluation.md):
-- [ablation_v2_v3_v4.png](reports/figures/ablation_v2_v3_v4.png) — 4-panel `v2`/`v3`/`v4` ablation chart
+- [ablation_v2_v3_v4_v4b.png](reports/figures/ablation_v2_v3_v4_v4b.png) — latest 4-panel `v2`/`v3`/`v4`/`v4b` ablation chart
+- [ablation_v2_v3_v4.png](reports/figures/ablation_v2_v3_v4.png) — earlier `v2`/`v3`/`v4` ablation chart
 - [comparison_v2_v3.png](reports/figures/comparison_v2_v3.png) — earlier `v2` vs `v3` throughput & rate chart
 
 ## Ready-to-Ship Quality Bar (Promotion Gates)
@@ -43,6 +45,7 @@ Promote a checkpoint only when it beats `LiquidAI/LFM2.5-230M` (`instruction`) o
   - Cause 3: `24` identity rows seen once across 1 epoch → `0/3` identity probes passed.
 
 ### `v3` (`syllune-exp-v3`) — Completed, strong partial win (not promoted yet)
+- **Corpus (`writing-nc-v3`):** `train: 3,397`, `validation: 421`, `test: 420`.
 - **Model & schedule:** `r=16`, `alpha=32`, `82` LoRA layers (`3,883,008` trainable params / `1.66%`), `epochs: 2` (`874` steps), cosine LR `1e-4`, `identity_repeat: 4`, `micro: 8`, `group_by_length`.
 - **Result:** `checkpoint-700` won (`eval_loss: 2.4620`), `export same_text: True`, HF backup `Cyrax321/Syllune-1-Write-Exp-v3` (`8eda27c85e15ccf14c2b6cfbd786afe5b990e9e6`).
 - **Full 115-case + 5-control + 8-JFLEG + 3-science benchmark:**
@@ -76,6 +79,13 @@ Promote a checkpoint only when it beats `LiquidAI/LFM2.5-230M` (`instruction`) o
 - **Remaining gaps:**
   - `identity_probes`: `0/3 PASS` (said `"Syllune"` on 2/3 but attributed lab to `"UC Berkeley"` / `"Liquid AI"`, and `"Dr. Smith"` on probe 2 — lower `alpha=16` & `lr=5e-5` didn't override the creator prior).
   - `format_pass`: `10W/25L` vs `instruction` (still losing some tight word-cap / multi-line prompts).
+
+### `v4b` (`syllune-exp-v4b`) — Stage-2 identity polish ablation (identity-vs-utility Pareto result)
+- **Setup:** Started from `syllune-exp-v4/adapter`; 1 epoch (`72` steps, `36.4s` on T4), `lr=1.2e-4`, cosine, `576` rows (`216` unified identity from `5ebc871` [37.5%] + `360` `v4` replay).
+- **HF backup:** `Cyrax321/Syllune-1-Write-Exp-v4b` (`2b2e61cbf5d5940898aa0ce704393f2a3e1a69e9`).
+- **Full 115-case benchmark:** format `65.2%` `[56.1,73.3]` (`wins=9, losses=28, p=0.00256` vs `instruction`), ctrl `0/5`, Harper lint **`23.5%` (27/115!)**, JFLEG `3/8`, science **`0/3`**, missing anchors `4/6`, mean words `23.1`, rep `0.074`, EOS `115/115`, identity **`3/3 PASS`** (exact `"I'm Syllune, made by Under Research Labs."` on all 3 held-out probes, merged FP32 verified).
+- **Shared 21-case subset:** format **`18/21 (86%)`**, lint `19.0%`, JFLEG `3/8`, science `0/3`, missA `2/3`, mean words `19.5`, rep `0.078`.
+- **Takeaway:** High-LR (`1.2e-4`), high-ratio (`37.5%`) Stage-2 identity polishing cleanly solves `3/3` identity (removing `"Dr. Smith"` and wrong-lab drift) **at the cost of severe catastrophic forgetting on Harper lint (`0.9% → 23.5%`) and controls (`2/5 → 0/5`)**. Do **not** use high-LR Stage-2 identity polishing; integrate the unified 36-row `src/identity.py` into **joint training** at low ratio (`~4–6%`) in `v5` or `Syllune-2-Write` (`1B–3B` QLoRA).
 
 ## Technical Gotchas (Do Not Regress)
 - **`torchao` incompatibility in Colab (`peft==0.19.0`):** Colab ships `torchao==0.10.0`, which causes `peft.import_utils.is_torchao_available()` to raise `ImportError`. Both `train_syllune.ipynb` cell 5 (uninstall + `importlib.invalidate_caches()` + `cache_clear()`) and `src/training.py` / `src/export.py` (`disable_incompatible_torchao`) guard this.

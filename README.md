@@ -11,6 +11,7 @@ Syllune is the model family. The first planned checkpoint, `Syllune-1-Write`, is
 | `v2` | `Cyrax321/Syllune-1-Write` (`70180fa`) | `configs/pilot.yaml` | 81.0% *(n=21)* | 2/3 | 1/8 | 0.0% | 0/3 |
 | `v3` | `Cyrax321/Syllune-1-Write-Exp-v3` (`8eda27c`) | `configs/exp_v3.yaml` | 63.5% *(n=115)* | **0/3** | **4/8** | 1.7% | **2/3** |
 | `v4` | `Cyrax321/Syllune-1-Write-Exp-v4` (`271911b`) | `configs/exp_v4.yaml` | 68.7% *(n=115)* | **0/3** | **4/8** | **0.9%** | 0/3 |
+| `v4b` | `Cyrax321/Syllune-1-Write-Exp-v4b` (`2b2e61c`) | Stage-2 ID polish on `v4` | 65.2% *(n=115)* | **0/3** | 3/8 | 23.5% | **3/3** |
 
 See [EXPERIMENTS.md](EXPERIMENTS.md) and [reports/evaluation.md](reports/evaluation.md) for the full ablation tables, McNemar stats, and charts.
 
