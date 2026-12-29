@@ -8,8 +8,8 @@ Every run is an **isolated experimental checkpoint** until it passes all quality
 | --- | --- | --- | --- | --- | --- |
 | `v2` | `configs/pilot.yaml` | `writing-nc-v2` | `MyDrive/syllune/syllune-1-write/` | `Cyrax321/Syllune-1-Write` | Complete (not promoted) |
 | `v3` | `configs/exp_v3.yaml` | `writing-nc-v3` | `MyDrive/syllune/syllune-exp-v3/` | `Cyrax321/Syllune-1-Write-Exp-v3` | Complete (science 0/3, JFLEG 4/8, ID 2/3; format 63.5% due to length overshoot) |
-| `v4` | `configs/exp_v4.yaml` | `writing-nc-v4` | `MyDrive/syllune/syllune-exp-v4/` | `Cyrax321/Syllune-1-Write-Exp-v4` | Ready in `main` |
-| `v5+` | `configs/exp_vN.yaml` | `writing-nc-vN` | `MyDrive/syllune/syllune-exp-vN/` | `Cyrax321/Syllune-1-Write-Exp-vN` | Planned |
+| `v4` | `configs/exp_v4.yaml` | `writing-nc-v4` | `MyDrive/syllune/syllune-exp-v4/` | `Cyrax321/Syllune-1-Write-Exp-v4` | Complete (best overall quality: sci 0/3, JFLEG 4/8, lint 0.9%, ctrl 2/5, missA 2/6; format 68.7%, ID 0/3) |
+| `v5+` | `configs/exp_vN.yaml` | `writing-nc-vN` | `MyDrive/syllune/syllune-exp-vN/` | `Cyrax321/Syllune-1-Write-Exp-vN` | Planned (DPO quality/format alignment + 1024 ctx + identity fix) |
 
 `src/hub.py` refuses public or non-empty HF repositories so previous backups cannot be overwritten.
 
@@ -53,6 +53,25 @@ Promote a checkpoint only when it beats `LiquidAI/LFM2.5-230M` (`instruction`) o
 - **Root causes of regressions (`format_pass` `81.7% → 63.5%`, `repetition` `0.002 → 0.072`, `missing_anchor_cases` `2/6 → 3/6`):**
   - Overshot word length (`mean_words: 26.9` vs `13.9`): `No Robots`/`OASST1` rows averaged ~`96` words with too few short/constrained (`10–35` word) examples, so `ad-*` (cap `18`), `caption-6` (cap `19`), and `hooks-0` (cap `27`) exceeded caps.
   - Slight over-drift / overfitting by step `700`–`874`: `hooks-0` & `hooks-1` repeated line 2 verbatim on line 3; `email-jules` dropped `"Friday"`, `email-october` dropped `"October"`, `notes-design` dropped `"design"`; `control-1`/`3`/`4` drifted (`22`, `Pear`, `1234`); 3rd identity probe gave `"Dr. Smith"`.
+
+### `v4` (`syllune-exp-v4`) — Completed, strongest overall quality so far (not promoted yet)
+- **Model & schedule:** `r=16`, `alpha=16`, `lora_dropout=0.1`, `weight_decay=0.02`, `82` LoRA layers (`3,883,008` trainable params / `1.66%`), `epochs: 2` (`592` steps, `438.4s` on T4, peak VRAM `7.80 GiB`), cosine LR `5e-5`, `identity_repeat: 5`, `micro: 8`, `group_by_length`.
+- **Corpus (`writing-nc-v4`):** `train: 2,221` (+ `140` identity = `2,361`), `validation: 273`, `test: 291` (length-bucketed `No Robots` + `Closed QA`/`Extract` + concise `OASST1` + `140` `EmpatheticDialogues` + science/proof).
+- **Result:** `checkpoint-400` won (`eval_loss: 2.4103`), HF backup `Cyrax321/Syllune-1-Write-Exp-v4` (`271911b941eebef8599355daa20db4d52f8e32ca`), figures saved as `comparison_paper.{pdf,svg,png}`.
+- **Full 115-case + 5-control + 8-JFLEG + 3-science benchmark:**
+  - `base`: format `0.0%` `[0.0,3.2]`, ctrl `0/5`, Harper `16.5%`, JFLEG `0/8`, science `3/3`, missing anchors `5/6`, mean words `131.5`, rep `0.688`
+  - `instruction`: format `81.7%` `[73.7,87.7]`, ctrl `0/5`, Harper `3.5%`, JFLEG `0/8`, science `2/3`, missing anchors `2/6`, mean words `13.9`, rep `0.002`
+  - `tuned (v4)`: format **`68.7%`** `[59.7,76.5]` *(+5.2 pts vs v3)*, ctrl **`2/5`**, Harper **`0.9%` (1/115)**, JFLEG **`4/8`**, science **`0/3`**, missing anchors **`2/6`**, mean words **`19.7`**, rep **`0.040`**, McNemar vs `instruction`: `wins=10, losses=25, p=0.0167` *(vs v3: `10W/31L, p=0.00145`)*
+- **Strict shared 21-case subset (`base` / `instruction` / `v2` / `v3` / `v4`):**
+  - `format`: `0/21` / `17/21 (81%)` / `17/21 (81%)` / `14/21 (67%)` / **`16/21 (76%)`**
+  - `lint`: `19.0%` / `4.8%` / `0.0%` / `0.0%` / **`0.0%`**
+  - `JFLEG`: `0/8` / `0/8` / `1/8` / `4/8` / **`4/8`**
+  - `science flagged`: `3/3` / `2/3` / `2/3` / `0/3` / **`0/3`**
+  - `mean_words`: `137.2` / `15.3` / `9.6` / `23.2` / **`18.3`**
+  - `rep`: `0.799` / `0.000` / `0.000` / `0.067` / **`0.039`**
+- **Remaining gaps:**
+  - `identity_probes`: `0/3 PASS` (said `"Syllune"` on 2/3 but attributed lab to `"UC Berkeley"` / `"Liquid AI"`, and `"Dr. Smith"` on probe 2 — lower `alpha=16` & `lr=5e-5` didn't override the creator prior).
+  - `format_pass`: `10W/25L` vs `instruction` (still losing some tight word-cap / multi-line prompts).
 
 ## Technical Gotchas (Do Not Regress)
 - **`torchao` incompatibility in Colab (`peft==0.19.0`):** Colab ships `torchao==0.10.0`, which causes `peft.import_utils.is_torchao_available()` to raise `ImportError`. Both `train_syllune.ipynb` cell 5 (uninstall + `importlib.invalidate_caches()` + `cache_clear()`) and `src/training.py` / `src/export.py` (`disable_incompatible_torchao`) guard this.
