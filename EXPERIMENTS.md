@@ -11,7 +11,8 @@ Every run is an **isolated experimental checkpoint** until it passes all quality
 | `v4` | `configs/exp_v4.yaml` | `writing-nc-v4` | `MyDrive/syllune/syllune-exp-v4/` | `Cyrax321/Syllune-1-Write-Exp-v4` | Complete (best overall quality: sci 0/3, JFLEG 4/8, lint 0.9%, ctrl 2/5, missA 2/6; format 68.7%, ID 0/3) |
 | `v4b` | Stage-2 polish on `v4` | unified `identity.py` + `v4` replay | `MyDrive/syllune/syllune-exp-v4b/` | `Cyrax321/Syllune-1-Write-Exp-v4b` | Complete (`ID 3/3 PASS`, sci 0/3; high-LR Stage-2 regressed lint 0.9%→23.5% & ctrl 2/5→0/5) |
 | `v5` | `configs/exp_v5.yaml` | `writing-nc-v5` + on-policy DPO | `MyDrive/syllune/syllune-exp-v5/` | `Cyrax321/Syllune-1-Write-Exp-v5` | Ready in `main` (joint identity, `r=32/alpha=48`, `1024` ctx + grad ckpt, pure-PyTorch DPO) |
-| `v6+` | `Syllune-2-Write` (`1B–3B` QLoRA) | shared corpus + DPO | `MyDrive/syllune/syllune-2-write/` | TBD | Planned scaling ablation (using 133.76 Colab compute units) |
+| `v6` | `configs/exp_v6.yaml` | `writing-nc-v6` (~5.5–6K balanced human) + 2-round DPO | `MyDrive/syllune/syllune-exp-v6/` | `Cyrax321/Syllune-1-Write-Exp-v6` | Ready in `main` (`Syllune-1-Write MAX`: Full-FT 230M, `1024` ctx, joint ID, iterative DPO R1→R2) |
+| `Syllune-2` | `1B–3B` QLoRA | shared corpus + iterative DPO | `MyDrive/syllune/syllune-2-write/` | TBD | Tomorrow's scaling ablation (using 133.76 Colab compute units) |
 
 `src/hub.py` refuses public or non-empty HF repositories so previous backups cannot be overwritten.
 

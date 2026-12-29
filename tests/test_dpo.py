@@ -76,3 +76,16 @@ def test_exp_v5_config(tmp_path):
     args = training.arguments(cfg, {"micro": 2}, tmp_path, bf16=True)
     assert args.gradient_checkpointing is True
     assert args.train_sampling_strategy == "group_by_length"
+
+
+def test_exp_v6_config():
+    from src.corpus import VERSION_V6
+
+    cfg = yaml.safe_load(Path("configs/exp_v6.yaml").read_text())
+    assert cfg["experiment"] == "syllune-exp-v6"
+    assert cfg["dataset"] == VERSION_V6
+    assert cfg["mode"] == "full_ft"
+    assert cfg["max_length"] == 1024
+    assert cfg["gradient_checkpointing"] is True
+    assert cfg["dpo_r1"]["max_pairs"] == 1500
+    assert cfg["dpo_r2"]["max_pairs"] == 1000

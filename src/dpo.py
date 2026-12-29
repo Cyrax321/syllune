@@ -222,8 +222,8 @@ def build_pairs(
     return pairs, dict(tag_counts)
 
 
-def train_dpo(model, tok, pairs, dpo_cfg, seed=46):
-    """Precompute ref logprobs via disable_adapter() (0 extra VRAM) and run exact DPO."""
+def train_dpo(model, tok, pairs, dpo_cfg, seed=46, ref_model=None):
+    """Precompute ref logprobs via ref_model or disable_adapter() and run exact DPO."""
     torch.manual_seed(seed)
     rng = random.Random(seed)
     shuffled = list(pairs)
@@ -237,17 +237,27 @@ def train_dpo(model, tok, pairs, dpo_cfg, seed=46):
     lr = float(dpo_cfg.get("lr", 1.5e-5))
     epochs = int(dpo_cfg.get("epochs", 1))
 
-    # 1. Precompute reference log-probs with adapter disabled (exact SFT/base ref, zero VRAM overhead)
-    model.eval()
+    # 1. Precompute reference log-probs once (frozen ref_model for Full-FT, or disable_adapter for LoRA)
     ref_w = torch.empty(len(shuffled), dtype=torch.float32)
     ref_l = torch.empty(len(shuffled), dtype=torch.float32)
-    with torch.inference_mode(), model.disable_adapter():
-        for start in range(0, len(shuffled), micro):
-            chunk = shuffled[start : start + micro]
-            bw = _pad_batch([p["chosen"] for p in chunk], pad_id, device)
-            bl = _pad_batch([p["rejected"] for p in chunk], pad_id, device)
-            ref_w[start : start + len(chunk)] = sequence_logprobs(model, *bw).cpu()
-            ref_l[start : start + len(chunk)] = sequence_logprobs(model, *bl).cpu()
+    if ref_model is not None:
+        ref_model.eval()
+        with torch.inference_mode():
+            for start in range(0, len(shuffled), micro):
+                chunk = shuffled[start : start + micro]
+                bw = _pad_batch([p["chosen"] for p in chunk], pad_id, ref_model.device)
+                bl = _pad_batch([p["rejected"] for p in chunk], pad_id, ref_model.device)
+                ref_w[start : start + len(chunk)] = sequence_logprobs(ref_model, *bw).cpu()
+                ref_l[start : start + len(chunk)] = sequence_logprobs(ref_model, *bl).cpu()
+    else:
+        model.eval()
+        with torch.inference_mode(), model.disable_adapter():
+            for start in range(0, len(shuffled), micro):
+                chunk = shuffled[start : start + micro]
+                bw = _pad_batch([p["chosen"] for p in chunk], pad_id, device)
+                bl = _pad_batch([p["rejected"] for p in chunk], pad_id, device)
+                ref_w[start : start + len(chunk)] = sequence_logprobs(model, *bw).cpu()
+                ref_l[start : start + len(chunk)] = sequence_logprobs(model, *bl).cpu()
 
     # 2. Train LoRA adapter with DPO objective
     model.train()
