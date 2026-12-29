@@ -16,15 +16,17 @@ from transformers import (
 )
 
 
-def plan(free, micro=None):
+def plan(free, micro=None, max_length=None):
     if free < 8:
         raise RuntimeError("Need 8 GiB free GPU memory for the pilot")
     default = 4 if free >= 16 else 2 if free >= 12 else 1
     if micro is not None and micro not in (1, 2, 4, 8):
         raise ValueError("Use 1, 2, 4 or 8")
     return {
-        "micro": micro if micro is not None and micro == 8 and free >= 12 else min(default, micro or default),
-        "length": 512 if free >= 12 else 256,
+        "micro": micro
+        if micro is not None and micro == 8 and free >= 12
+        else min(default, micro or default),
+        "length": max_length if max_length else (512 if free >= 12 else 256),
     }
 
 
@@ -122,6 +124,9 @@ def arguments(cfg, profile, root, bf16):
     if on_cuda:
         kwargs["dataloader_pin_memory"] = True
         kwargs["dataloader_num_workers"] = cfg.get("num_workers", 2)
+    if cfg.get("gradient_checkpointing"):
+        kwargs["gradient_checkpointing"] = True
+        kwargs["gradient_checkpointing_kwargs"] = {"use_reentrant": False}
     return TrainingArguments(
         output_dir=str(root),
         per_device_train_batch_size=b,
@@ -162,6 +167,10 @@ def train(model, tok, encoded, cfg, profile, root, resume):
         raise RuntimeError("Drive needs 2 GiB free")
     torch.backends.cudnn.benchmark = True
     torch.set_float32_matmul_precision("high")
+    if cfg.get("gradient_checkpointing") and hasattr(
+        model, "enable_input_require_grads"
+    ):
+        model.enable_input_require_grads()
     checkpoint = recover(root, resume)
     trainer = Trainer(
         model=model,

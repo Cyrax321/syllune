@@ -15,6 +15,7 @@ from .expanded import VERSION, damage, extra_rows
 
 VERSION_V3 = "writing-nc-v3"
 VERSION_V4 = "writing-nc-v4"
+VERSION_V5 = "writing-nc-v5"
 SLOP_RE = re.compile(
     r"\b(?:as an ai|i(?:'m| am) an ai|language model|delve into|"
     r"it is important to note|it's important to note|in conclusion,|"
@@ -694,6 +695,24 @@ def acquire(version, work, home, token=False, reserved=()):
         return build_v3(fetch(token), work / "writing-v3.jsonl", token, reserved=reserved)
     if version == VERSION_V4:
         return build_v4(fetch(token), work / "writing-v4.jsonl", token, reserved=reserved)
+    if version == VERSION_V5:
+        out = build_v4(fetch(token), work / "writing-v5.jsonl", token, reserved=reserved)
+        lines = [json.loads(ln) for ln in out.read_text().splitlines() if ln.strip()]
+        for r in lines:
+            r["version"] = VERSION_V5
+        # Optional user-curated public-domain/human creative JSONL from Drive
+        extra_file = home / "data" / "creative_extra.jsonl"
+        if extra_file.is_file():
+            for ln in extra_file.read_text().splitlines():
+                if not ln.strip():
+                    continue
+                row = json.loads(ln)
+                row["version"] = VERSION_V5
+                row["approved"] = True
+                if is_clean_v3_pair(row["prompt"], row["answer"], min_words=8, max_words=400, max_total=650):
+                    lines.append(row)
+        out.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in lines))
+        return out
     if version == "seed-v1":
         return data.seed_file(Path("data/seed.tsv"), work / "seed.jsonl")
     return home / "data" / f"{version}.jsonl"

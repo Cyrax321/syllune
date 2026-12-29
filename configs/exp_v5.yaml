@@ -1,0 +1,36 @@
+models:
+  instruction: [LiquidAI/LFM2.5-230M, 40cb2ad3b3044d5a41eee083a6103c8b523afa45]
+  base: [LiquidAI/LFM2.5-230M-Base, 9d2be5519834990d30996f878b6771cccbd24f2c]
+dataset: writing-nc-v5
+experiment: syllune-exp-v5
+seed: 46
+max_new_tokens: 160
+max_length: 1024
+gradient_checkpointing: true
+rank: 32
+lora_alpha: 48
+lora_dropout: 0.08
+target_modules: [q_proj, k_proj, v_proj, out_proj, in_proj, w1, w2, w3]
+lr: 0.00007
+lr_scheduler: cosine
+warmup_steps: 0.05
+weight_decay: 0.015
+batch: 8
+micro: 4
+eval_batch: 16
+group_by_length: true
+logging_steps: 10
+epochs: 2
+interval: 100
+patience: 3
+identity_repeat: 4
+dpo:
+  enabled: true
+  beta: 0.1
+  lr: 0.000015
+  epochs: 1
+  batch: 8
+  micro: 2
+  max_pairs: 1200
+  sample_temp: 0.8
+  max_new_tokens: 160
