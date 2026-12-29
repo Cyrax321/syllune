@@ -6,8 +6,8 @@ Syllune is the model family. The first planned checkpoint, `Syllune-1-230M-Write
 
 ## First run
 
-1. Open the notebook while signed into GitHub as a collaborator. If Colab cannot open the private link, upload the downloaded ipynb using File → Upload notebook.
-2. Create a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) restricted to syllune with Contents read-only. Store it as GITHUB_TOKEN under Colab's key icon. Enable notebook access. No HF_TOKEN is needed for public downloads.
+1. Open the public notebook in Colab. GitHub access requires no token.
+2. Sign into your Google account in Colab. Public model and dataset downloads require no Hugging Face token.
 3. Pick a free GPU runtime. Run all with TRAIN = False. Mount Drive when prompted. Check section 12 for the receipt, compare the generated posts against the facts, and check MyDrive/syllune/writing-nc-02/preflight.json. Drive needs about 4 GiB of free space. Disk checks can miss account quotas.
 4. With the same GPU and revision, set TRAIN = True in section 1 and run all again. Sections 14–20 attach low-rank matrices, fit them, evaluate the best saved checkpoint and export both formats.
 
@@ -41,6 +41,6 @@ The 21 default writing cases cover social posts, hooks, captions, ads, video cop
 
 ## Optional private Hugging Face backup
 
-Use a fresh write token in Colab Secrets under HF_TOKEN and grant notebook access. Use a token scoped to an empty private personal repository, or allow creation of a new private model repository. Keep GITHUB_TOKEN separate. Never put credentials in a notebook cell.
+Use a fresh write token in Colab Secrets under HF_TOKEN and grant notebook access. Use a token scoped to an empty private personal repository, or allow creation of a new private model repository. Never put credentials in a notebook cell.
 
-After preflight, set TRAIN and UPLOAD_PRIVATE to True and run all. Section 22 backs up the verified merged checkpoint, tokenizer, adapter, model card and original license under your personal account as Syllune-1-230M-Write. Change HF_MODEL_NAME for another run. The upload refuses public and nonempty repositories. The success receipt is hub.json in Drive. If upload fails, verify permissions and rerun section 22 in the same session. Drive files stay intact. Keep this project private and noncommercial. See [license scope](LICENSE).
+After preflight, set TRAIN and UPLOAD_PRIVATE to True and run all. Section 22 backs up the verified merged checkpoint, tokenizer, adapter, model card and original license under your personal account as Syllune-1-230M-Write. Change HF_MODEL_NAME for another run. The upload refuses public and nonempty repositories. The success receipt is hub.json in Drive. If upload fails, verify permissions and rerun section 22 in the same session. Drive files stay intact. Keep trained weights private and use them for noncommercial research. See [license scope](LICENSE).
