@@ -1,8 +1,8 @@
-# Experimental Ablations (`v2` → `v3` → `v4` → `v4b`)
+# Experimental Ablations (`v2` → `v3` → `v4` → `v4b` → `v5`)
 
 All trained checkpoints are isolated experimental runs stored privately on Google Drive and Hugging Face. Baseline metrics below were evaluated on Colab T4 (`torch 2.14.1+cu130`, `transformers 5.5.4`, `peft 0.19.0`, greedy decoding).
 
-![Syllune Ablation Study: Base vs Instruction vs LoRA Iterations](figures/ablation_v2_v3_v4_v4b.png)
+![Syllune Ablation Study: Base vs Instruction vs LoRA Iterations](figures/ablation_v2_v5.png)
 
 ## Full Benchmark (Wilson 95% CI on `format_pass`)
 
@@ -14,6 +14,7 @@ All trained checkpoints are isolated experimental runs stored privately on Googl
 | `syllune-exp-v3` (`v3`) | 115 | 63.5% `[54.4, 71.7]` | 1/5 | 1.7% | **4/8** | **0/3** | 3/6 | 26.9 | 0.072 | 2.4620 | **2/3** | `8eda27c` |
 | `syllune-exp-v4` (`v4`) | 115 | 68.7% `[59.7, 76.5]` | **2/5** | **0.9%** | **4/8** | **0/3** | **2/6** | 19.7 | 0.040 | 2.4103 | 0/3 | `271911b` |
 | `syllune-exp-v4b` (`v4b`) | 115 | 65.2% `[56.1, 73.3]` | 0/5 | 23.5% | 3/8 | **0/3** | 4/6 | 23.1 | 0.074 | — | **3/3** | `2b2e61c` |
+| `syllune-exp-v5` (`v5`) | 115 | 67.8% `[58.8, 75.7]` | 0/5 | **0.0%** | **4/8** | **0/3** | 3/6 | 21.9 | 0.071 | **2.3950** | **3/3** | `ca47ad2` |
 
 ## Strict Shared Subset (`21` writing + `8` JFLEG = `29` IDs)
 
@@ -25,6 +26,7 @@ All trained checkpoints are isolated experimental runs stored privately on Googl
 | `syllune-exp-v3` (`v3`) | 14/21 (67%) | **0.0%** | **4/8** | **0/3** | 1/3 | 23.2 | 0.067 |
 | `syllune-exp-v4` (`v4`) | 16/21 (76%) | **0.0%** | **4/8** | **0/3** | 1/3 | 18.3 | 0.039 |
 | `syllune-exp-v4b` (`v4b`) | **18/21 (86%)** | 19.0% | 3/8 | **0/3** | 2/3 | 19.5 | 0.078 |
+| `syllune-exp-v5` (`v5`) | 17/21 (81%) | **0.0%** | **4/8** | **0/3** | 1/3 | 21.0 | 0.042 |
 
 ## Paired McNemar (`format_pass`: tuned vs `instruction`)
 
@@ -32,6 +34,7 @@ All trained checkpoints are isolated experimental runs stored privately on Googl
 - `syllune-exp-v3` (`v3`): `wins=10, losses=31, n=115, exact p=0.00145`
 - `syllune-exp-v4` (`v4`): `wins=10, losses=25, n=115, exact p=0.01667`
 - `syllune-exp-v4b` (`v4b`): `wins=9, losses=28, n=115, exact p=0.002563`
+- `syllune-exp-v5` (`v5`): `wins=11, losses=27, n=115, exact p=0.01385`
 
 Earlier `v2` vs `v3` diagnostic chart (with throughput):
 

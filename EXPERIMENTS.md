@@ -10,14 +10,15 @@ Every run is an **isolated experimental checkpoint** until it passes all quality
 | `v3` | `configs/exp_v3.yaml` | `writing-nc-v3` | `MyDrive/syllune/syllune-exp-v3/` | `Cyrax321/Syllune-1-Write-Exp-v3` | Complete (science 0/3, JFLEG 4/8, ID 2/3; format 63.5% due to length overshoot) |
 | `v4` | `configs/exp_v4.yaml` | `writing-nc-v4` | `MyDrive/syllune/syllune-exp-v4/` | `Cyrax321/Syllune-1-Write-Exp-v4` | Complete (best overall quality: sci 0/3, JFLEG 4/8, lint 0.9%, ctrl 2/5, missA 2/6; format 68.7%, ID 0/3) |
 | `v4b` | Stage-2 polish on `v4` | unified `identity.py` + `v4` replay | `MyDrive/syllune/syllune-exp-v4b/` | `Cyrax321/Syllune-1-Write-Exp-v4b` | Complete (`ID 3/3 PASS`, sci 0/3; high-LR Stage-2 regressed lint 0.9%→23.5% & ctrl 2/5→0/5) |
-| `v5` | `configs/exp_v5.yaml` | `writing-nc-v5` + on-policy DPO | `MyDrive/syllune/syllune-exp-v5/` | `Cyrax321/Syllune-1-Write-Exp-v5` | Ready in `main` (joint identity, `r=32/alpha=48`, `1024` ctx + grad ckpt, pure-PyTorch DPO) |
-| `v6` | `configs/exp_v6.yaml` | `writing-nc-v6` (~5.5–6K balanced human) + 2-round DPO | `MyDrive/syllune/syllune-exp-v6/` | `Cyrax321/Syllune-1-Write-Exp-v6` | Ready in `main` (`Syllune-1-Write MAX`: Full-FT 230M, `1024` ctx, joint ID, iterative DPO R1→R2) |
+| `v5` | `configs/exp_v5.yaml` | `writing-nc-v5` + on-policy DPO | `MyDrive/syllune/syllune-exp-v5/` | `Cyrax321/Syllune-1-Write-Exp-v5` | Complete (**best joint SFT+DPO: 0.0% lint [0/115], 0/3 sci, 4/8 JFLEG, 3/3 ID, eval 2.3950**; fmt 67.8% / 81% shared 21) |
+| `v6` | `configs/exp_v6.yaml` | `writing-nc-v6` (~12–14K with `creative_extra.jsonl`) + 2-round DPO | `MyDrive/syllune/syllune-exp-v6/` | `Cyrax321/Syllune-1-Write-Exp-v6` | Ready in `main` (`Syllune-1-Write MAX`: Full-FT 230M + NEFTune `5.0`, `1024` ctx, best-of-3 selector) |
 | `Syllune-2` | `1B–3B` QLoRA | shared corpus + iterative DPO | `MyDrive/syllune/syllune-2-write/` | TBD | Tomorrow's scaling ablation (using 133.76 Colab compute units) |
 
 `src/hub.py` refuses public or non-empty HF repositories so previous backups cannot be overwritten.
 
 Figures and tables are also tracked in [reports/evaluation.md](reports/evaluation.md):
-- [ablation_v2_v3_v4_v4b.png](reports/figures/ablation_v2_v3_v4_v4b.png) — latest 4-panel `v2`/`v3`/`v4`/`v4b` ablation chart
+- [ablation_v2_v5.png](reports/figures/ablation_v2_v5.png) — latest 4-panel `v2`/`v3`/`v4`/`v4b`/`v5` ablation chart
+- [ablation_v2_v3_v4_v4b.png](reports/figures/ablation_v2_v3_v4_v4b.png) — earlier 4-run ablation chart
 - [ablation_v2_v3_v4.png](reports/figures/ablation_v2_v3_v4.png) — earlier `v2`/`v3`/`v4` ablation chart
 - [comparison_v2_v3.png](reports/figures/comparison_v2_v3.png) — earlier `v2` vs `v3` throughput & rate chart
 
@@ -88,6 +89,17 @@ Promote a checkpoint only when it beats `LiquidAI/LFM2.5-230M` (`instruction`) o
 - **Full 115-case benchmark:** format `65.2%` `[56.1,73.3]` (`wins=9, losses=28, p=0.00256` vs `instruction`), ctrl `0/5`, Harper lint **`23.5%` (27/115!)**, JFLEG `3/8`, science **`0/3`**, missing anchors `4/6`, mean words `23.1`, rep `0.074`, EOS `115/115`, identity **`3/3 PASS`** (exact `"I'm Syllune, made by Under Research Labs."` on all 3 held-out probes, merged FP32 verified).
 - **Shared 21-case subset:** format **`18/21 (86%)`**, lint `19.0%`, JFLEG `3/8`, science `0/3`, missA `2/3`, mean words `19.5`, rep `0.078`.
 - **Takeaway:** High-LR (`1.2e-4`), high-ratio (`37.5%`) Stage-2 identity polishing cleanly solves `3/3` identity (removing `"Dr. Smith"` and wrong-lab drift) **at the cost of severe catastrophic forgetting on Harper lint (`0.9% → 23.5%`) and controls (`2/5 → 0/5`)**. Do **not** use high-LR Stage-2 identity polishing; integrate the unified 36-row `src/identity.py` into **joint training** at low ratio (`~4–6%`) in `v5` or `Syllune-2-Write` (`1B–3B` QLoRA).
+
+### `v5` (`syllune-exp-v5`) — Completed, strongest joint SFT+DPO checkpoint so far (`0/115` lint, `0/3` sci, `4/8` JFLEG, `3/3` ID)
+- **Stage A (Joint SFT):** `r=32`, `alpha=48`, `lora_dropout=0.08`, `weight_decay=0.015`, `82` LoRA layers (`7,766,016` trainable params / `3.27%`), `max_length: 1024` + `gradient_checkpointing`, `epochs: 2` (`592` steps, `741.8s` on T4, peak VRAM `5.06 GiB`), cosine LR `7e-5`, joint unified `identity.py` × `4` (`144` rows). Best `checkpoint-300`: **`eval_loss: 2.3950`** *(lowest of all full-benchmark runs)*.
+- **Stage B (Pure-PyTorch On-Policy DPO, `beta=0.1`, `lr=1.5e-5`, `1` epoch, `138` steps, `412.0s`):**
+  - `1,097` pairs sampled strictly from `splits["train"]` + `identity.EXAMPLES` (`956.2s`); tags: `lint_error: 310, too_verbose: 306, too_short: 302, repetition: 215, line_collapse: 156, prompt_echo: 83, wrong_identity_contrast: 36, wrong_identity: 9, slop_cliche: 7, limit_violation: 3`.
+  - `mean_chosen_words: 52.5` vs `mean_rejected_words: 45.66`; **all 27 per-category reward margins positive** (top: `identity: +7.15`, `brainstorm: +3.50`, `rewrite: +2.98`, `story: +2.93`, `fiction: +2.87`, `messages: +2.78`, `video: +2.70`, `social: +2.59`, `generation: +2.54`).
+  - Note: `disable_adapter()` used the unmodified `instruction` checkpoint as the DPO KL reference (`0` extra VRAM).
+- **HF backup:** `Cyrax321/Syllune-1-Write-Exp-v5` (`ca47ad2f157fdde40bdb1d331cf0f9ce59467035`).
+- **Full 115-case benchmark:** format `67.8%` `[58.8,75.7]` (`wins=11, losses=27, p=0.01385` vs `instruction`), ctrl `0/5`, Harper lint **`0.0%` (`0/115`!!)**, JFLEG **`4/8`**, science **`0/3`**, missing anchors `3/6`, mean words `21.9`, rep `0.071`, identity **`3/3 PASS`** (exact `"I'm Syllune, made by Under Research Labs."` on all 3 held-out probes, merged FP32 verified!).
+- **Strict shared 21-case subset:** format **`17/21 (81%)`** *(ties `instruction`!)*, lint **`0.0%`**, JFLEG **`4/8`**, science **`0/3`**, missA **`1/3`**, mean words `21.0`, rep `0.042`.
+- **Takeaway:** Joint unified identity + `r=32/alpha=48` + `1024` ctx + DPO completely solved the `v4b` identity-vs-utility tradeoff — hitting **`3/3 PASS` identity AND `0/115` Harper lint** simultaneously! Remaining gap for `v6`: `limit_violation` only had `3` DPO pairs, so tight word-cap `format_pass` stayed at `67.8%` (vs `81.7%` `instruction`).
 
 ## Technical Gotchas (Do Not Regress)
 - **`torchao` incompatibility in Colab (`peft==0.19.0`):** Colab ships `torchao==0.10.0`, which causes `peft.import_utils.is_torchao_available()` to raise `ImportError`. Both `train_syllune.ipynb` cell 5 (uninstall + `importlib.invalidate_caches()` + `cache_clear()`) and `src/training.py` / `src/export.py` (`disable_incompatible_torchao`) guard this.
