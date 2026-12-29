@@ -7,8 +7,9 @@ Every run is an **isolated experimental checkpoint** until it passes all quality
 | Version | Config | Dataset | Drive Folder | Private HF Repo | Status |
 | --- | --- | --- | --- | --- | --- |
 | `v2` | `configs/pilot.yaml` | `writing-nc-v2` | `MyDrive/syllune/syllune-1-write/` | `Cyrax321/Syllune-1-Write` | Complete (not promoted) |
-| `v3` | `configs/exp_v3.yaml` | `writing-nc-v3` | `MyDrive/syllune/syllune-exp-v3/` | `Cyrax321/Syllune-1-Write-Exp-v3` | Complete (big wins on science/JFLEG/ID; regressed length-cap format & anchors) |
-| `v4+` | `configs/exp_vN.yaml` | `writing-nc-vN` | `MyDrive/syllune/syllune-exp-vN/` | `Cyrax321/Syllune-1-Write-Exp-vN` | Planned |
+| `v3` | `configs/exp_v3.yaml` | `writing-nc-v3` | `MyDrive/syllune/syllune-exp-v3/` | `Cyrax321/Syllune-1-Write-Exp-v3` | Complete (science 0/3, JFLEG 4/8, ID 2/3; format 63.5% due to length overshoot) |
+| `v4` | `configs/exp_v4.yaml` | `writing-nc-v4` | `MyDrive/syllune/syllune-exp-v4/` | `Cyrax321/Syllune-1-Write-Exp-v4` | Ready in `main` |
+| `v5+` | `configs/exp_vN.yaml` | `writing-nc-vN` | `MyDrive/syllune/syllune-exp-vN/` | `Cyrax321/Syllune-1-Write-Exp-vN` | Planned |
 
 `src/hub.py` refuses public or non-empty HF repositories so previous backups cannot be overwritten.
 

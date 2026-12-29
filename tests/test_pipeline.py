@@ -137,11 +137,33 @@ def test_exp_v3_config_and_filters(tmp_path):
         "Write three distinct hooks about repairing a bicycle.",
         "One bolt was loose.\nTwo brakes stopped rubbing.\nThree miles felt effortless again.",
     )
-    assert not is_clean_v3_pair(
+    assert is_clean_v3_pair(
         "Write a LinkedIn post about teamwork.",
         "As an AI language model, I believe we should delve into teamwork.",
-    )
+    ) is False
     assert not is_clean_v3_pair("Say hi.", "Hello there friend.")
+
+
+def test_exp_v4_config_and_stats(tmp_path):
+    import yaml
+
+    from scripts.compare_runs import mcnemar_exact_p, wilson_ci
+    from src.corpus import VERSION_V4
+    from src.identity import EXAMPLES, PROBES
+
+    cfg = yaml.safe_load(Path("configs/exp_v4.yaml").read_text())
+    assert cfg["dataset"] == VERSION_V4
+    assert cfg["experiment"] == "syllune-exp-v4"
+    assert cfg["lr"] == 5e-5
+    assert cfg["lora_alpha"] == 16
+    assert cfg["lora_dropout"] == 0.1
+    assert cfg["identity_repeat"] == 5
+    # Held-out probes must never enter training examples
+    train_prompts = {p.casefold() for p, _ in EXAMPLES}
+    assert all(pr.casefold() not in train_prompts for pr in PROBES)
+    lo, hi = wilson_ci(94, 115)
+    assert 0.7 < lo < hi < 0.9
+    assert mcnemar_exact_p(10, 0) < 0.01
 
 
 def test_writing_manifest():
