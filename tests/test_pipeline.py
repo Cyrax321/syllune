@@ -37,14 +37,14 @@ def test_seed(tmp_path):
 
 
 def test_benchmark(tmp_path, monkeypatch):
-    assert len({c["prompt"] for c in benchmark.cases()}) == 112
+    assert len({c["prompt"] for c in benchmark.cases()}) == 120
     monkeypatch.setattr(
         benchmark,
         "generate",
         lambda *args: {"answer": "Nice.", "ended": True, "tokens": 1, "seconds": 1},
     )
     rows = benchmark.run(None, None, "instruction", tmp_path, 96, True)
-    assert len(rows) == 17
+    assert len(rows) == 21
     assert not next(r for r in rows if r["id"].startswith("thread"))["format_ok"]
 
 

@@ -77,7 +77,7 @@ if __name__ == "__main__":
             name,
             summary(
                 screen(
-                    m, t, name, Path("outputs/batch-v3") / name, cfg["max_new_tokens"]
+                    m, t, name, Path("outputs/batch-v4") / name, cfg["max_new_tokens"]
                 )
             ),
             flush=True,

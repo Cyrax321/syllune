@@ -74,6 +74,62 @@ def cases():
         "prompt": "Make this message warmer without losing the deadline. Keep it under 24 words. Send me the slides by Friday or I cannot rehearse.",
         "cap": 23,
     }
+    for name, prompt, cap, anchors in [
+        (
+            "email",
+            "Write a professional email under 55 words to Jules. Request the revised budget by noon Thursday. Explain that the board meets Friday. Include a subject line.",
+            54,
+            ["Jules", "budget", "noon", "Thursday", "Friday"],
+        ),
+        (
+            "paraphrase",
+            "Paraphrase in plain English without changing the meaning. Keep it under 25 words. Access is restricted to members until April, when the public may enter.",
+            24,
+            ["members", "April", "public"],
+        ),
+        (
+            "notes",
+            "Turn these rough notes into a clear update for volunteers under 40 words. Sat cleanup / bring gloves / meet by west gate / rain moves start from 8 to 10.",
+            39,
+            ["gloves", "west gate", "8", "10"],
+        ),
+        (
+            "titles",
+            "Give three distinct titles, one per line, for an essay on learning patience from night photography. Use at most 24 words total.",
+            24,
+            [],
+        ),
+        (
+            "email",
+            "In under 45 words, politely decline a vendor demo. We renewed our contract through October. Do not promise another meeting.",
+            44,
+            ["October"],
+        ),
+        (
+            "paraphrase",
+            "Rewrite this in under 20 words. Preserve the exception. Returns are accepted within 14 days except for custom orders.",
+            19,
+            ["14", "custom"],
+        ),
+        (
+            "notes",
+            "Polish these notes into a client update under 40 words. Design approved / waiting for print sample / delivery date still unconfirmed.",
+            39,
+            ["design", "sample"],
+        ),
+        (
+            "titles",
+            "Write three distinct video titles, one per line, about restoring an abandoned rooftop garden. Use at most 25 words total.",
+            25,
+            [],
+        ),
+    ]:
+        yield {
+            "id": f"{name}-{anchors[0].lower() if anchors else str(cap)}",
+            "prompt": prompt,
+            "cap": cap,
+            "anchors": anchors,
+        }
     yield from quality.extra_cases()
     for i, (prompt, target) in enumerate(
         [
@@ -99,6 +155,13 @@ def metrics(row):
         ok &= len([l for l in s.splitlines() if l.strip()]) == (
             3 if name == "hooks" else 2
         )
+    if name == "titles":
+        ok &= (
+            len({line.strip().casefold() for line in s.splitlines() if line.strip()})
+            == 3
+        )
+    if row["id"] == "email-jules":
+        ok &= bool(re.search(r"(?im)^subject:", s))
     if name == "ad":
         ok &= s.endswith("?")
     if name == "comment":
@@ -107,6 +170,11 @@ def metrics(row):
         ok = s.casefold() == row["target"]
     return {
         **quality.evidence(row),
+        "missing_anchors": [
+            w
+            for w in row.get("anchors", [])
+            if not re.search(r"\b" + re.escape(w) + r"\b", s, re.IGNORECASE)
+        ],
         "format_ok": ok,
         "words": len(words),
         "repeat3": 1 - len(set(grams)) / len(grams) if grams else 0,
@@ -121,7 +189,15 @@ def run(m, t, name, path, limit, quick=False, grammar=()):
         if (
             quick
             and not c["id"].startswith(("comment-", "science-", "jfleg-"))
-            and c["id"] not in {"text-0", "tone-0"}
+            and c["id"]
+            not in {
+                "text-0",
+                "tone-0",
+                "email-jules",
+                "paraphrase-members",
+                "notes-gloves",
+                "titles-24",
+            }
             and c["id"] not in {f"{task[0]}-{i}" for i, task in enumerate(tasks)}
         ):
             continue
@@ -148,6 +224,8 @@ def summary(rows):
         "grammar_cases": sum("references" in r for r in rows),
         "science_flagged": sum(bool(r.get("science_warnings")) for r in rows),
         "science_cases": sum("science_warnings" in r for r in rows),
+        "anchor_cases": sum(bool(r.get("anchors")) for r in a),
+        "missing_anchor_cases": sum(bool(r.get("missing_anchors")) for r in a),
         "format_pass": sum(r["format_ok"] for r in a),
         "controls": sum(r["format_ok"] for r in rows if "target" in r),
         "mean_words": statistics.mean(r["words"] for r in a),
@@ -170,7 +248,7 @@ if __name__ == "__main__":
         m, t = load(pair)
         print(
             name,
-            summary(run(m, t, name, "outputs/v3/" + name, cfg["max_new_tokens"])),
+            summary(run(m, t, name, "outputs/v4/" + name, cfg["max_new_tokens"])),
             flush=True,
         )
         del m
