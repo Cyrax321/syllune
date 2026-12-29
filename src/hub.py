@@ -80,7 +80,7 @@ Private noncommercial research checkpoint. Do not redistribute.
 The original Liquid AI model at revision {rev} was modified with LoRA supervised fine-tuning.
 The root contains merged weights and the tokenizer. The adapter folder contains the separate PEFT weights.
 Code revision {identity["sha"]}. Training corpus {identity["data"]["version"]}.
-The upstream LFM Open License is included. Dataset terms also apply.
+The upstream Liquid AI model license is included. Dataset terms also apply.
 Keep the source credits stored with the private Drive experiment.
 Review generated facts, grammar, numbers and citations before use.
 """)
@@ -98,7 +98,7 @@ Review generated facts, grammar, numbers and citations before use.
             repo_id=repo,
             repo_type="model",
             parent_commit=info.sha,
-            commit_message="Save verified creative LFM export",
+            commit_message="Save verified Syllune export",
         )
         remote = api.model_info(repo, revision=commit.oid, files_metadata=True)
         sizes = {s.rfilename: s.size for s in remote.siblings}

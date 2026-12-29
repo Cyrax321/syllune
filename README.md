@@ -1,14 +1,14 @@
 # Syllune 1 · 230M Write
 
-Syllune is the model family. The first planned checkpoint, `Syllune-1-230M-Write`, is a writing adaptation of LiquidAI/LFM2.5-230M. The name records the generation, parent size and specialization. The GitHub and Drive project paths stay unchanged.
+Syllune is the model family. The first planned checkpoint, `Syllune-1-230M-Write`, is a writing adaptation of Liquid AI’s 230M instruction checkpoint. The name records the generation, parent size and specialization. The project and Drive folder are named syllune.
 
-[Open in Colab](https://colab.research.google.com/github/Cyrax321/creative-lfm/blob/main/notebooks/train_lfm_creative.ipynb) · [CPU results](reports/evaluation.md) · [Research](reports/research.md) · [Data](data/README.md)
+[Open in Colab](https://colab.research.google.com/github/Cyrax321/syllune/blob/main/notebooks/train_syllune.ipynb) · [CPU results](reports/evaluation.md) · [Research](reports/research.md) · [Data](data/README.md)
 
 ## First run
 
 1. Open the notebook while signed into GitHub as a collaborator. If Colab cannot open the private link, upload the downloaded ipynb using File → Upload notebook.
-2. Create a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) restricted to creative-lfm with Contents read-only. Store it as GITHUB_TOKEN under Colab's key icon. Enable notebook access. No HF_TOKEN is needed for public downloads.
-3. Pick a free GPU runtime. Run all with TRAIN = False. Mount Drive when prompted. Check section 12 for the receipt, compare the generated posts against the facts, and check MyDrive/creative-lfm/writing-nc-02/preflight.json. Drive needs about 4 GiB of free space. Disk checks can miss account quotas.
+2. Create a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) restricted to syllune with Contents read-only. Store it as GITHUB_TOKEN under Colab's key icon. Enable notebook access. No HF_TOKEN is needed for public downloads.
+3. Pick a free GPU runtime. Run all with TRAIN = False. Mount Drive when prompted. Check section 12 for the receipt, compare the generated posts against the facts, and check MyDrive/syllune/writing-nc-02/preflight.json. Drive needs about 4 GiB of free space. Disk checks can miss account quotas.
 4. With the same GPU and revision, set TRAIN = True in section 1 and run all again. Sections 14–20 attach low-rank matrices, fit them, evaluate the best saved checkpoint and export both formats.
 
 The default experiment uses 1,252 selected Hugging Face examples, including actual company posts and human-written answers to writing briefs. It is for **private noncommercial research**. Section 9 acquires the data automatically. No separate data upload is needed. See [sources, attribution and limitations](data/README.md).
@@ -29,7 +29,7 @@ From the checked-out project in Colab after mounting Drive, run the following.
 
 ```python
 from src.inference import load, generate
-model, tokenizer = load(('/content/drive/MyDrive/creative-lfm/writing-nc-02/merged', None))
+model, tokenizer = load(('/content/drive/MyDrive/syllune/writing-nc-02/merged', None))
 print(generate(model, tokenizer, 'Give two hooks about learning to mend a sock.')['answer'])
 ```
 

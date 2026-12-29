@@ -14,7 +14,7 @@ def build(destination):
     remote = subprocess.check_output(
         ["git", "remote", "get-url", "origin"], text=True
     ).strip()
-    if remote != "https://github.com/Cyrax321/creative-lfm.git":
+    if remote != "https://github.com/Cyrax321/syllune.git":
         raise ValueError("Verify the intended private repository first.")
     with tempfile.TemporaryDirectory() as folder:
         checkout = Path(folder) / "checkout"
@@ -46,7 +46,7 @@ def build(destination):
             "requirements.txt",
             "LICENSE",
         )
-        book = nb.read(checkout / "notebooks/train_lfm_creative.ipynb", 4)
+        book = nb.read(checkout / "notebooks/train_syllune.ipynb", 4)
     book.metadata["accelerator"] = "GPU"
     book.metadata["colab"]["name"] = destination.name
     book.cells[0].source = f"""## 1. Syllune 1 · 230M Write · private Colab run

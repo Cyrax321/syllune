@@ -9,7 +9,7 @@ from src import benchmark, data, session, training
 
 
 def test_notebook():
-    book = nbformat.read("notebooks/train_lfm_creative.ipynb", 4)
+    book = nbformat.read("notebooks/train_syllune.ipynb", 4)
     nbformat.validate(book)
     assert len(book.cells) == 46
     assert "TRAIN = False" in book.cells[1].source

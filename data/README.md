@@ -20,7 +20,7 @@ The v2 selection adds extra.json to writing.json and removes 44 older records fl
 
 ## Optional custom Drive corpus
 
-Place pilot-v1.jsonl under MyDrive/creative-lfm/data. Each UTF-8 line contains prompt, answer, family, category, source, rights, language ("en"), version ("pilot-v1") and approved (true only after rights and editorial review). Use a pseudonymous rights ledger reference. Group every paraphrase of a scenario under one family. Include synthetic origin and generator terms in the ledger. Keep personal data out of all fields.
+Place pilot-v1.jsonl under MyDrive/syllune/data. Each UTF-8 line contains prompt, answer, family, category, source, rights, language ("en"), version ("pilot-v1") and approved (true only after rights and editorial review). Use a pseudonymous rights ledger reference. Group every paraphrase of a scenario under one family. Include synthetic origin and generator terms in the ledger. Keep personal data out of all fields.
 
 Use at least ten distinct families for splitting. Audit language manually, check factual fidelity against the brief and reject boilerplate, unsupported claims or copied prose. Regex checks only catch some contact and spam patterns. The similarity filter is conservative, quadratic and cannot detect all semantic overlap. Review flagged pairs and revise the version before retrying. Keep held-out test text sealed during development. No social platform collection is enabled.
 
