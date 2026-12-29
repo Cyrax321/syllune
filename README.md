@@ -37,4 +37,8 @@ Use Python 3.12, PyTorch 2.8.0 for local CPU checks, or the supplied Colab CUDA 
 
 The 17 default writing cases cover social posts, hooks, captions, ads, video copy, fiction, comments, research editing and rewriting. Set FULL_BENCHMARK = True in a new experiment for 107 writing cases and five controls. Compare the same prompts blind before adopting the adapter. After a useful merged model exists, test 8-bit then 4-bit copies on the intended inference device. Check file size, memory, latency, factual errors and blind preference against FP32. Preserve the original.
 
-No Hub publishing is enabled. See [license scope](LICENSE).
+## Optional private Hugging Face backup
+
+Use a fresh write token in Colab Secrets under HF_TOKEN and grant notebook access. Use a token scoped to an empty private personal repository, or allow creation of a new private model repository. Keep GITHUB_TOKEN separate. Never put credentials in a notebook cell.
+
+After preflight, set TRAIN and UPLOAD_PRIVATE to True and run all. Section 22 backs up the verified merged checkpoint, tokenizer, adapter, model card and original license under your personal account as creative-lfm-230m. Change HF_MODEL_NAME for another run. The upload refuses public and nonempty repositories. The success receipt is hub.json in Drive. If upload fails, verify permissions and rerun section 22 in the same session. Drive files stay intact. Keep this project private and noncommercial. See [license scope](LICENSE).

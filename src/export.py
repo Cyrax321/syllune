@@ -3,6 +3,7 @@ import gc
 import torch
 from peft import PeftModel
 
+from .hub import seal
 from .inference import generate, load
 from .session import save
 
@@ -33,5 +34,6 @@ def export(root, pair, token, prompt):
         "merged": after,
         "same_text": example["answer"] == after["answer"],
     }
+    info["files"] = seal(root)
     save(root / "export.json", info)
     return info
