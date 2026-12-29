@@ -149,7 +149,7 @@ def test_exp_v4_config_and_stats(tmp_path):
 
     from scripts.compare_runs import mcnemar_exact_p, wilson_ci
     from src.corpus import VERSION_V4
-    from src.identity import EXAMPLES, PROBES
+    from src.identity import EXAMPLES, PROBES, matches
 
     cfg = yaml.safe_load(Path("configs/exp_v4.yaml").read_text())
     assert cfg["dataset"] == VERSION_V4
@@ -161,6 +161,8 @@ def test_exp_v4_config_and_stats(tmp_path):
     # Held-out probes must never enter training examples
     train_prompts = {p.casefold() for p, _ in EXAMPLES}
     assert all(pr.casefold() not in train_prompts for pr in PROBES)
+    # Every identity example should reinforce both name and lab
+    assert all(matches(ans) for _, ans in EXAMPLES)
     lo, hi = wilson_ci(94, 115)
     assert 0.7 < lo < hi < 0.9
     assert mcnemar_exact_p(10, 0) < 0.01
