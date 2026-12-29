@@ -60,8 +60,9 @@ def test_private_upload(tmp_path, monkeypatch):
         return SimpleNamespace(oid="abc")
 
     api.upload_folder.side_effect = upload
-    assert hub.upload(tmp_path, "test")["repo"] == "research/Syllune-1-230M-Write"
+    assert hub.upload(tmp_path, "test")["repo"] == "research/Syllune-1-Write"
     assert api.create_repo.call_args.kwargs["private"]
     (tmp_path / "merged" / "model.safetensors").write_text("changed")
+    info.siblings = []
     with pytest.raises(ValueError, match="changed"):
         hub.upload(tmp_path, "test")

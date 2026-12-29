@@ -1,19 +1,19 @@
-# Syllune 1 · 230M Write
+# Syllune 1 Write
 
-Syllune is the model family. The first planned checkpoint, `Syllune-1-230M-Write`, is a writing adaptation of Liquid AI’s 230M instruction checkpoint. The name records the generation, parent size and specialization. The project and Drive folder are named syllune.
+Syllune is the model family. The first planned checkpoint, `Syllune-1-Write`, is a writing adaptation of Liquid AI’s 230M instruction checkpoint. Syllune 1 Write is made by Under Research Labs. The project and Drive folder are named syllune.
 
 [Open in Colab](https://colab.research.google.com/github/Cyrax321/syllune/blob/main/notebooks/train_syllune.ipynb) · [CPU results](reports/evaluation.md) · [Research](reports/research.md) · [Data](data/README.md)
 
 ## First run
 
-1. Open the public notebook in Colab. GitHub access requires no token.
-2. Sign into your Google account in Colab. Public model and dataset downloads require no Hugging Face token.
-3. Pick a free GPU runtime. Run all with TRAIN = False. Mount Drive when prompted. Check section 12 for the receipt, compare the generated posts against the facts, and check MyDrive/syllune/writing-nc-02/preflight.json. Drive needs about 4 GiB of free space. Disk checks can miss account quotas.
-4. With the same GPU and revision, set TRAIN = True in section 1 and run all again. Sections 14–20 attach low-rank matrices, fit them, evaluate the best saved checkpoint and export both formats.
+1. Open the public notebook in Colab. Choose a free T4 GPU.
+2. Add a fresh Hugging Face write token as HF_TOKEN under Colab Secrets and enable notebook access.
+3. Choose Runtime → Run all and approve the Drive mount. Training and private upload are enabled by default. Section 7 checks the token and destination. Section 12 saves the preflight receipt before training starts.
+4. Look for Private backup verified in section 22. Keep about 4 GiB free in Drive.
 
 The default experiment uses 1,252 selected Hugging Face examples, including actual company posts and human-written answers to writing briefs. It is for **private noncommercial research**. Section 9 acquires the data automatically. No separate data upload is needed. See [sources, attribution and limitations](data/README.md).
 
-One epoch on 1,003 training pairs gives up to 126 updates at effective batch eight. Evaluate every 21 steps on 121 validation examples. Reserve 128 for testing. Rank 8 and learning rate 0.0001 stay fixed. Section 23 takes your own brief and produces up to five drafts. It retries explicit English length ceilings and hashtag exclusions. Check every claim yourself. The model can still invent facts. Use SCIENCE_SOURCE for editing research prose. The notebook flags possible changes to numbers, qualifications and negation. Harper checks English locally and can miss errors or flag valid technical terms. Review all suggestions. The eight JFLEG validation examples in Colab measure exact human reference matches separately from writing format.
+One epoch on 1,027 training pairs, including 24 project identity examples, gives up to 129 updates at effective batch eight. Evaluate every 21 steps on 121 validation examples. Reserve 128 for testing. Rank 8 and learning rate 0.0001 stay fixed. Section 23 takes your own brief and produces up to five drafts. It retries explicit English length ceilings and hashtag exclusions. Check every claim yourself. The model can still invent facts. Use SCIENCE_SOURCE for editing research prose. The notebook flags possible changes to numbers, qualifications and negation. Harper checks English locally and can miss errors or flag valid technical terms. Review all suggestions. The eight JFLEG validation examples in Colab measure exact human reference matches separately from writing format.
 
 ## Files in your private Drive run
 
@@ -29,7 +29,7 @@ From the checked-out project in Colab after mounting Drive, run the following.
 
 ```python
 from src.inference import load, generate
-model, tokenizer = load(('/content/drive/MyDrive/syllune/writing-nc-02/merged', None))
+model, tokenizer = load(('/content/drive/MyDrive/syllune/syllune-1-write/merged', None))
 print(generate(model, tokenizer, 'Give two hooks about learning to mend a sock.')['answer'])
 ```
 
@@ -43,4 +43,4 @@ The 21 default writing cases cover social posts, hooks, captions, ads, video cop
 
 Use a fresh write token in Colab Secrets under HF_TOKEN and grant notebook access. Use a token scoped to an empty private personal repository, or allow creation of a new private model repository. Never put credentials in a notebook cell.
 
-After preflight, set TRAIN and UPLOAD_PRIVATE to True and run all. Section 22 backs up the verified merged checkpoint, tokenizer, adapter, model card and original license under your personal account as Syllune-1-230M-Write. Change HF_MODEL_NAME for another run. The upload refuses public and nonempty repositories. The success receipt is hub.json in Drive. If upload fails, verify permissions and rerun section 22 in the same session. Drive files stay intact. Keep trained weights private and use them for noncommercial research. See [license scope](LICENSE).
+Set UPLOAD_PRIVATE to False before running if you only want the Drive export. Section 22 backs up the verified merged checkpoint, tokenizer, adapter, model card and original license under your personal account as Syllune-1-Write. Change HF_MODEL_NAME for another run. The upload refuses public and nonempty repositories. The success receipt is hub.json in Drive. export.json records the merged model’s replies to three identity questions held out from training. If upload fails, verify permissions and rerun section 22 in the same session. Drive files stay intact. Keep trained weights private and use them for noncommercial research. See [license scope](LICENSE).

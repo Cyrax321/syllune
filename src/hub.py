@@ -9,6 +9,7 @@ from pathlib import Path
 
 from huggingface_hub import HfApi, hf_hub_download
 
+from .identity import CREATOR, HUB_NAME, NAME
 from .session import save
 
 FILES = {
@@ -38,9 +39,23 @@ def seal(root):
     return hashes
 
 
-def upload(root, token, name="Syllune-1-230M-Write"):
+def prepare_destination(token, name=HUB_NAME):
     if not token or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,90}", name):
         raise ValueError("Use a personal model name and a fresh HF_TOKEN.")
+    api = HfApi(token=token)
+    repo = f"{api.whoami()['name']}/{name}"
+    api.create_repo(repo_id=repo, repo_type="model", private=True, exist_ok=True)
+    info = api.model_info(repo)
+    if info.private is not True:
+        raise RuntimeError("Refusing upload to a non-private repository.")
+    if {file.rfilename for file in info.siblings} - {".gitattributes"}:
+        raise FileExistsError(
+            "Destination already contains files. Choose a new model name."
+        )
+    return api, repo, info
+
+
+def upload(root, token, name=HUB_NAME):
     identity = json.loads((root / "run.json").read_text())
     training = json.loads((root / "training.json").read_text())
     receipt = json.loads((root / "export.json").read_text())
@@ -54,8 +69,7 @@ def upload(root, token, name="Syllune-1-230M-Write"):
     model, rev = identity["config"]["models"]["instruction"]
     if model != "LiquidAI/LFM2.5-230M":
         raise ValueError("Check license and model card before changing the parent.")
-    api = HfApi(token=token)
-    repo = f"{api.whoami()['name']}/{name}"
+    api, repo, info = prepare_destination(token, name)
     with tempfile.TemporaryDirectory() as folder:
         stage = Path(folder)
         for src, dest in FILES.items():
@@ -73,8 +87,11 @@ library_name: transformers
 base_model: {model}
 license: other
 pipeline_tag: text-generation
+model_name: {NAME}
 ---
-# Syllune 1 · 230M Write
+# {NAME}
+
+A writing model made by {CREATOR}.
 
 Private noncommercial research checkpoint. Do not redistribute.
 The original Liquid AI model at revision {rev} was modified with LoRA supervised fine-tuning.
@@ -84,15 +101,6 @@ The upstream Liquid AI model license is included. Dataset terms also apply.
 Keep the source credits stored with the private Drive experiment.
 Review generated facts, grammar, numbers and citations before use.
 """)
-        api.create_repo(repo_id=repo, repo_type="model", private=True, exist_ok=True)
-        info = api.model_info(repo)
-        if info.private is not True:
-            raise RuntimeError("Refusing upload to a non-private repository.")
-        existing = {s.rfilename for s in info.siblings} - {".gitattributes"}
-        if existing:
-            raise FileExistsError(
-                "Destination already contains files. Choose a new model name."
-            )
         commit = api.upload_folder(
             folder_path=stage,
             repo_id=repo,

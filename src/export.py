@@ -4,6 +4,7 @@ import torch
 from peft import PeftModel
 
 from .hub import seal
+from .identity import PROBES, matches
 from .inference import generate, load
 from .session import save
 
@@ -34,6 +35,11 @@ def export(root, pair, token, prompt):
         "merged": after,
         "same_text": example["answer"] == after["answer"],
     }
+    info["identity_probes"] = [
+        {"prompt": question, "answer": answer, "pass": matches(answer)}
+        for question in PROBES
+        for answer in [generate(m, t, question, limit=48)["answer"]]
+    ]
     info["files"] = seal(root)
     save(root / "export.json", info)
     return info

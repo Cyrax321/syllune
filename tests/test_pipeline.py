@@ -12,7 +12,7 @@ def test_notebook():
     book = nbformat.read("notebooks/train_syllune.ipynb", 4)
     nbformat.validate(book)
     assert len(book.cells) == 46
-    assert "TRAIN = False" in book.cells[1].source
+    assert "TRAIN = True" in book.cells[1].source
     for c in book.cells[1::2]:
         compile(c.source, "cell", "exec")
         assert not c.outputs

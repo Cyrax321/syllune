@@ -15,7 +15,7 @@ def build(destination):
         ["git", "remote", "get-url", "origin"], text=True
     ).strip()
     if remote != "https://github.com/Cyrax321/syllune.git":
-        raise ValueError("Verify the intended private repository first.")
+        raise ValueError("Verify the intended Syllune repository first.")
     with tempfile.TemporaryDirectory() as folder:
         checkout = Path(folder) / "checkout"
         subprocess.run(
@@ -49,9 +49,7 @@ def build(destination):
         book = nb.read(checkout / "notebooks/train_syllune.ipynb", 4)
     book.metadata["accelerator"] = "GPU"
     book.metadata["colab"]["name"] = destination.name
-    book.cells[0].source = f"""## 1. Syllune 1 · 230M Write · private Colab run
-
-Snapshot from [GitHub]({remote[:-4]}/commit/{sha}). The private source is included so this copy can run without a GitHub token. Keep the notebook private. Run through section 12 and inspect the preflight. Only then set TRAIN to True and run sections 13–21. Private Hub backup is separate."""
+    book.cells[0].source += f"\n\nSource snapshot from [GitHub]({remote[:-4]}/commit/{sha})."
     book.cells[
         4
     ].source = "## 3. Verify the GitHub source snapshot\n\nThe source archive below contains project files only. Its SHA-256 is checked before extraction."
@@ -73,14 +71,6 @@ if globals().get('IMPORTED_SHA',SHA)!=SHA: raise RuntimeError('Restart session f
 os.chdir(WORK)
 sys.path.insert(0,str(WORK))
 print(SHA)"""
-    book.cells[25].source = (
-        """TRAIN = False  # Set True after reviewing preflight, then run from here.
-if TRAIN:
-    assert json.loads(receipt.read_text())['identity']==identity
-    assert DEVICE=='cuda'
-"""
-        + book.cells[25].source
-    )
     for cell in book.cells:
         if cell.cell_type == "code":
             compile(cell.source, "cell", "exec")
