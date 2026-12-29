@@ -115,6 +115,33 @@ def test_disable_incompatible_torchao(monkeypatch):
         training.disable_incompatible_torchao(SimpleNamespace())
 
 
+def test_exp_v3_config_and_filters(tmp_path):
+    import yaml
+
+    from src.corpus import VERSION_V3, is_clean_v3_pair
+
+    cfg = yaml.safe_load(Path("configs/exp_v3.yaml").read_text())
+    assert cfg["dataset"] == VERSION_V3
+    assert cfg["experiment"] == "syllune-exp-v3"
+    assert cfg["epochs"] >= 2
+    assert cfg["identity_repeat"] >= 3
+    assert "w1" in cfg["target_modules"] and "out_proj" in cfg["target_modules"]
+    args = training.arguments(cfg, {"micro": 2}, tmp_path, bf16=True)
+    assert args.lr_scheduler_type.value == "cosine"
+    assert args.warmup_steps == 0.05
+    assert args.weight_decay == 0.01
+
+    assert is_clean_v3_pair(
+        "Write three distinct hooks about repairing a bicycle.",
+        "One bolt was loose.\nTwo brakes stopped rubbing.\nThree miles felt effortless again.",
+    )
+    assert not is_clean_v3_pair(
+        "Write a LinkedIn post about teamwork.",
+        "As an AI language model, I believe we should delve into teamwork.",
+    )
+    assert not is_clean_v3_pair("Say hi.", "Hello there friend.")
+
+
 def test_writing_manifest():
     import yaml
 

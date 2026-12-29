@@ -5,12 +5,25 @@ import gzip
 import hashlib
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 from huggingface_hub import hf_hub_download
 
 from . import data
 from .expanded import VERSION, damage, extra_rows
+
+VERSION_V3 = "writing-nc-v3"
+SLOP_RE = re.compile(
+    r"\b(?:as an ai|i(?:'m| am) an ai|language model|delve into|"
+    r"it is important to note|it's important to note|in conclusion,|"
+    r"tapestry|testament to|ever-evolving landscape|navigate the complexities)\b",
+    re.IGNORECASE,
+)
+RISK_RE = re.compile(
+    r"@|https?://|www\.|(?:\d[ .()+-]*){7}|<\||\|>|(.)\1{5}",
+    re.IGNORECASE,
+)
 
 SOURCES = {
     "no": (
@@ -167,7 +180,206 @@ def build(files, path, token=False):
     return path
 
 
-def acquire(version, work, home, token=False):
+def is_clean_v3_pair(prompt, answer, min_words=12, max_words=200, max_total=260):
+    p, a = data.clean(prompt), data.clean(answer)
+    if not p or not a or SLOP_RE.search(a) or RISK_RE.search(p) or RISK_RE.search(a):
+        return False
+    pw, aw = data.key(p).split(), data.key(a).split()
+    if (
+        len(pw) < 3
+        or not (min_words <= len(aw) <= max_words)
+        or len(pw) + len(aw) > max_total
+    ):
+        return False
+    for words in (pw, aw):
+        if max(Counter(words).values()) > max(3, len(words) * 0.35):
+            return False
+    return True
+
+
+def _no_robots_v3_candidates(files):
+    import pyarrow.parquet as pq
+
+    for row in pq.read_table(files["no"]).to_pylist():
+        msgs = row["messages"]
+        if row["category"] in (
+            "Generation",
+            "Brainstorm",
+            "Rewrite",
+            "Summarize",
+            "Chat",
+        ) and [m["role"] for m in msgs] == ["user", "assistant"]:
+            yield (
+                "no",
+                row["prompt_id"],
+                msgs[0]["content"],
+                msgs[1]["content"],
+                row["category"].lower(),
+            )
+
+
+def build_v3(files, path, token=False, reserved=(), talk_cap=120, oasst_cap=500):
+    import numpy as np
+
+    from .benchmark import briefs, cases
+
+    selected = json.loads(Path("data/manifests/writing.json").read_text())
+    selected.update(json.loads(Path("data/manifests/extra.json").read_text()))
+    excluded = set(json.loads(Path("data/manifests/excluded.json").read_text()))
+    for ref in excluded:
+        selected.pop(ref, None)
+
+    held = [
+        data.key(s)
+        for s in briefs + [c["prompt"] for c in cases()] + list(reserved)
+    ]
+    seen = []
+    hist_list = []
+    sizes_list = []
+
+    def accept_dedup(p, a):
+        norms = [data.key(p), data.key(a)]
+        for norm in norms:
+            if any(h in norm or data.similar(h, norm, 0.88) for h in held):
+                return False
+        local_seen = list(seen)
+        local_hist = list(hist_list)
+        local_sizes = list(sizes_list)
+        for norm in norms:
+            h = np.bincount([ord(c) % 64 for c in norm], minlength=64).astype(np.int32)
+            size = len(norm)
+            if local_hist:
+                prev_hist = np.stack(local_hist, axis=0)
+                prev_sizes = np.asarray(local_sizes, dtype=np.int32)
+                bound = np.minimum(h, prev_hist).sum(axis=1)
+                for prior in np.flatnonzero(200 * bound > 92 * (prev_sizes + size)):
+                    if data.similar(local_seen[prior], norm, 0.92):
+                        return False
+            local_seen.append(norm)
+            local_hist.append(h)
+            local_sizes.append(size)
+        seen[:] = local_seen
+        hist_list[:] = local_hist
+        sizes_list[:] = local_sizes
+        return True
+
+    def make_row(p, a, family, category, source, revision, ref, rights, extra=None):
+        row = {
+            "prompt": data.clean(p),
+            "answer": data.clean(a),
+            "family": family,
+            "category": category,
+            "source": source,
+            "revision": revision,
+            "record": ref,
+            "rights": rights,
+            "language": "en",
+            "approved": True,
+            "version": VERSION_V3,
+        }
+        if extra:
+            row.update(extra)
+        return row
+
+    rows = []
+    used_refs = set()
+
+    # 1. Keep curated proof, posts, science titles and science edits from v2.
+    extra_selected = {
+        k: v
+        for k, v in selected.items()
+        if k.startswith(("talk/", "title/", "edit/"))
+    }
+    talk_rows = []
+    for r in extra_rows(extra_selected, token, path.parent):
+        r["version"] = VERSION_V3
+        if r["record"].startswith("talk/"):
+            talk_rows.append(r)
+        else:
+            if accept_dedup(r["prompt"], r["answer"]):
+                rows.append(r)
+                used_refs.add(r["record"])
+
+    for k, uid, p, a, _ in candidates(files):
+        ref = k + "/" + uid
+        if k == "no" and "proof/" + uid in selected:
+            ref = "proof/" + uid
+            a = re.split(r"(?<=\.)\s+", data.clean(a))[0]
+            p = selected[ref]["instruction"] + damage(a, 0)
+            repo, rev, _, _, license_id = SOURCES[k]
+            if is_clean_v3_pair(p, a, min_words=5, max_words=200) and accept_dedup(p, a):
+                rows.append(
+                    make_row(
+                        p, a, selected[ref]["family"], selected[ref]["category"], repo, rev, ref, license_id
+                    )
+                )
+                used_refs.add(ref)
+        elif k == "posts" and ref in selected:
+            repo, rev, _, _, license_id = SOURCES[k]
+            if accept_dedup(p, a):
+                rows.append(
+                    make_row(
+                        p, a, selected[ref]["family"], selected[ref]["category"], repo, rev, ref, license_id
+                    )
+                )
+                used_refs.add(ref)
+
+    # 2. Downsample EmpatheticDialogues to the richer turns so warmth stays without brevity collapse.
+    talk_rows.sort(key=lambda r: (-len(r["answer"].split()), r["record"]))
+    kept_talk = 0
+    for r in talk_rows:
+        if kept_talk >= talk_cap:
+            break
+        if len(r["answer"].split()) >= 8 and accept_dedup(r["prompt"], r["answer"]):
+            rows.append(r)
+            used_refs.add(r["record"])
+            kept_talk += 1
+
+    # 3. Expand No Robots human writing, brainstorming, rewriting and summarizing.
+    nr_repo, nr_rev, _, _, nr_license = SOURCES["no"]
+    for _, uid, p, a, cat in _no_robots_v3_candidates(files):
+        ref = "no/" + uid
+        if ref in excluded or "proof/" + uid in selected or ref in used_refs:
+            continue
+        if not is_clean_v3_pair(p, a, min_words=12, max_words=200):
+            continue
+        if accept_dedup(p, a):
+            entry = selected.get(ref)
+            family = entry["family"] if entry else f"nr-{uid}"
+            category = entry["category"] if entry else cat
+            rows.append(
+                make_row(p, a, family, category, nr_repo, nr_rev, ref, nr_license)
+            )
+            used_refs.add(ref)
+
+    # 4. Expand OASST1 clean, non-synthetic, reviewed human conversations.
+    oa_repo, oa_rev, _, _, oa_license = SOURCES["oasst"]
+    kept_oa = 0
+    for k, uid, p, a, _ in candidates(files):
+        if k != "oasst":
+            continue
+        if kept_oa >= oasst_cap:
+            break
+        ref = "oasst/" + uid
+        if ref in excluded or ref in used_refs:
+            continue
+        if not is_clean_v3_pair(p, a, min_words=12, max_words=180):
+            continue
+        if accept_dedup(p, a):
+            entry = selected.get(ref)
+            family = entry["family"] if entry else f"oasst-{uid}"
+            category = entry["category"] if entry else "conversation"
+            rows.append(
+                make_row(p, a, family, category, oa_repo, oa_rev, ref, oa_license)
+            )
+            used_refs.add(ref)
+            kept_oa += 1
+
+    path.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+    return path
+
+
+def acquire(version, work, home, token=False, reserved=()):
     if version == VERSION:
         path = build(fetch(token), work / "writing.jsonl", token)
         if (
@@ -178,6 +390,8 @@ def acquire(version, work, home, token=False):
                 "Writing dataset checksum mismatch. Restore the pinned manifest and code."
             )
         return path
+    if version == VERSION_V3:
+        return build_v3(fetch(token), work / "writing-v3.jsonl", token, reserved=reserved)
     if version == "seed-v1":
         return data.seed_file(Path("data/seed.tsv"), work / "seed.jsonl")
     return home / "data" / f"{version}.jsonl"

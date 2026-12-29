@@ -92,17 +92,22 @@ def adapter(model, cfg):
     set_seed(cfg["seed"])
     model.config.use_cache = False
     disable_incompatible_torchao(model)
+    targets = cfg.get("target_modules", ["q_proj", "v_proj"])
     m = get_peft_model(
         model,
         LoraConfig(
             task_type="CAUSAL_LM",
             r=cfg["rank"],
-            lora_alpha=2 * cfg["rank"],
-            lora_dropout=0.05,
-            target_modules=["q_proj", "v_proj"],
+            lora_alpha=cfg.get("lora_alpha", 2 * cfg["rank"]),
+            lora_dropout=cfg.get("lora_dropout", 0.05),
+            target_modules=targets,
         ),
     )
-    assert len([k for k, _ in m.named_parameters() if "lora_A" in k]) == 12
+    lora_count = len([k for k, _ in m.named_parameters() if "lora_A" in k])
+    if targets == ["q_proj", "v_proj"]:
+        assert lora_count == 12
+    else:
+        assert lora_count > 0
     m.print_trainable_parameters()
     return m
 
@@ -116,10 +121,11 @@ def arguments(cfg, profile, root, bf16):
         per_device_eval_batch_size=1,
         gradient_accumulation_steps=cfg["batch"] // b,
         learning_rate=cfg["lr"],
+        weight_decay=cfg.get("weight_decay", 0.0),
         num_train_epochs=cfg["epochs"],
         optim="adamw_torch",
-        lr_scheduler_type="linear",
-        warmup_steps=1,
+        lr_scheduler_type=cfg.get("lr_scheduler", "linear"),
+        warmup_steps=cfg.get("warmup_steps", 1),
         bf16=bf16,
         fp16=not bf16,
         logging_steps=1,
@@ -154,7 +160,10 @@ def train(model, tok, encoded, cfg, profile, root, resume):
         eval_dataset=encoded["validation"],
         processing_class=tok,
         data_collator=DataCollatorForSeq2Seq(tok, label_pad_token_id=-100),
-        callbacks=[Seal(), EarlyStoppingCallback(early_stopping_patience=2)],
+        callbacks=[
+            Seal(),
+            EarlyStoppingCallback(early_stopping_patience=cfg.get("patience", 2)),
+        ],
     )
     torch.cuda.reset_peak_memory_stats()
     try:
