@@ -1,8 +1,8 @@
-# Experimental Ablations (`v2` → `v3` → `v4` → `v4b` → `v5`)
+# Experimental Ablations (`v2` → `v3` → `v4` → `v4b` → `v5` → `v6`)
 
-All trained checkpoints are isolated experimental runs stored privately on Google Drive and Hugging Face. Baseline metrics below were evaluated on Colab T4 (`torch 2.14.1+cu130`, `transformers 5.5.4`, `peft 0.19.0`, greedy decoding).
+All trained checkpoints are isolated experimental runs stored privately on Google Drive and Hugging Face. Baseline metrics below were evaluated on Colab T4 (`torch 2.14.1+cu130`, `transformers 5.5.4`, `peft 0.19.0`, greedy decoding). **Overall `230M` winner: `syllune-exp-v5` (`8.3/10`).**
 
-![Syllune Ablation Study: Base vs Instruction vs LoRA Iterations](figures/ablation_v2_v5.png)
+![Syllune Ablation Study: Base vs Instruction vs LoRA & Full-FT Iterations](figures/ablation_v2_v6.png)
 
 ## Full Benchmark (Wilson 95% CI on `format_pass`)
 
@@ -14,7 +14,8 @@ All trained checkpoints are isolated experimental runs stored privately on Googl
 | `syllune-exp-v3` (`v3`) | 115 | 63.5% `[54.4, 71.7]` | 1/5 | 1.7% | **4/8** | **0/3** | 3/6 | 26.9 | 0.072 | 2.4620 | **2/3** | `8eda27c` |
 | `syllune-exp-v4` (`v4`) | 115 | 68.7% `[59.7, 76.5]` | **2/5** | **0.9%** | **4/8** | **0/3** | **2/6** | 19.7 | 0.040 | 2.4103 | 0/3 | `271911b` |
 | `syllune-exp-v4b` (`v4b`) | 115 | 65.2% `[56.1, 73.3]` | 0/5 | 23.5% | 3/8 | **0/3** | 4/6 | 23.1 | 0.074 | — | **3/3** | `2b2e61c` |
-| `syllune-exp-v5` (`v5`) | 115 | 67.8% `[58.8, 75.7]` | 0/5 | **0.0%** | **4/8** | **0/3** | 3/6 | 21.9 | 0.071 | **2.3950** | **3/3** | `ca47ad2` |
+| `syllune-exp-v5` (`v5`, **winner**) | 115 | 67.8% `[58.8, 75.7]` | 0/5 | **0.0%** | **4/8** | **0/3** | 3/6 | 21.9 | 0.071 | 2.3950 | **3/3** | `ca47ad2` |
+| `syllune-exp-v6` (`v6`, Full-FT SFT) | 115 | 53.9% `[44.8, 62.7]` | 0/5 | 1.7% | 3/8 | **0/3** | 4/6 | 28.0 | 0.087 | **2.2410** | **3/3** | `Exp-v6` |
 
 ## Strict Shared Subset (`21` writing + `8` JFLEG = `29` IDs)
 
@@ -26,7 +27,8 @@ All trained checkpoints are isolated experimental runs stored privately on Googl
 | `syllune-exp-v3` (`v3`) | 14/21 (67%) | **0.0%** | **4/8** | **0/3** | 1/3 | 23.2 | 0.067 |
 | `syllune-exp-v4` (`v4`) | 16/21 (76%) | **0.0%** | **4/8** | **0/3** | 1/3 | 18.3 | 0.039 |
 | `syllune-exp-v4b` (`v4b`) | **18/21 (86%)** | 19.0% | 3/8 | **0/3** | 2/3 | 19.5 | 0.078 |
-| `syllune-exp-v5` (`v5`) | 17/21 (81%) | **0.0%** | **4/8** | **0/3** | 1/3 | 21.0 | 0.042 |
+| `syllune-exp-v5` (`v5`, **winner**) | 17/21 (81%) | **0.0%** | **4/8** | **0/3** | 1/3 | 21.0 | 0.042 |
+| `syllune-exp-v6` (`v6`, Full-FT SFT) | 11/21 (52%) | 4.8% | 3/8 | **0/3** | 2/3 | 31.0 | 0.128 |
 
 ## Paired McNemar (`format_pass`: tuned vs `instruction`)
 
@@ -35,6 +37,15 @@ All trained checkpoints are isolated experimental runs stored privately on Googl
 - `syllune-exp-v4` (`v4`): `wins=10, losses=25, n=115, exact p=0.01667`
 - `syllune-exp-v4b` (`v4b`): `wins=9, losses=28, n=115, exact p=0.002563`
 - `syllune-exp-v5` (`v5`): `wins=11, losses=27, n=115, exact p=0.01385`
+- `syllune-exp-v6` (`v6`, Full-FT SFT): `wins=6, losses=38, n=115, exact p=9.43e-07`
+
+## `v6` Internal Full-FT DPO Collapse Study
+
+| Stage | Format (n=115) | Lint% | Sci flagged | JFLEG | MissA | Words | Rep | ID | Chosen vs Rej words | Rank |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| `sft` (**promoted**) | **53.9%** | **1.7%** | **0/3** | **3/8** | 4/6 | 28.0 | 0.087 | **3/3** | — | **87.33** |
+| `dpo_r1` | 12.2% | 19.1% | 1/3 | 2/8 | **3/6** | 64.5 | **0.045** | **3/3** | `73.46` vs `50.61` | 39.91 |
+| `dpo_r2` | 9.6% | 71.3% | 2/3 | 1/8 | 5/6 | 71.3 | 0.529 | 2/3 | `51.35` vs `94.97` | 8.53 |
 
 Earlier `v2` vs `v3` diagnostic chart (with throughput):
 
