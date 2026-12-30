@@ -63,17 +63,33 @@ def _detok(text):
     return t
 
 
+CMD_TO_MODE = {
+    "/human": "general",
+    "/human /edit": "edit",
+    "/human /keep": "keep",
+    "/human /story": "story",
+    "/human /poem": "poem",
+    "/human /summary": "summary",
+    "/human /plain": "plain",
+    "/audit": "audit",
+}
+
+
 def make_row(rid, cmd, body, answer, family, source, lic, rejected="", fact_safe=True):
+    inst = clean(body)
     a = clean(answer)
-    p = f"{cmd} {clean(body)}".strip()
+    p = f"{cmd} {inst}".strip()
     st = style.audit(a)
     return {
-        "id": rid,
+        "instruction": inst,
+        "response": a,
+        "mode": CMD_TO_MODE.get(cmd, "general"),
         "command": cmd,
         "prompt": p,
         "answer": a,
         "chosen": a,
         "rejected": clean(rejected) if rejected else "",
+        "id": rid,
         "family": family,
         "source": source,
         "license": lic,
@@ -107,8 +123,8 @@ language:
 - en
 task_categories:
 - text-generation
-- text2text-generation
-pretty_name: Syllune Human Style 300K
+- summarization
+pretty_name: InkWell-SFT-368K
 tags:
 - creative-writing
 - paraphrasing
@@ -119,13 +135,21 @@ tags:
 - dpo
 ---
 
-# Syllune Human Style 300K
+# InkWell-SFT-368K
 
-Large-scale, permissively licensed, multi-command dataset for training natural, vivid, cliché-free human writing, faithful paraphrasing/simplification, creative fiction/poetry, and transparent style auditing. Made by Under Research Labs.
+Large-scale, permissively licensed, plain-SFT and command-controlled English writing dataset for training natural, vivid, cliché-free prose, faithful paraphrasing/simplification, creative fiction/poetry, and transparent style auditing. Made by Under Research Labs.
 
 ## Purpose & Scope
 
 Built strictly for **editorial writing craft, creative writing quality, clarity, and factual preservation**. It is **not** designed or benchmarked to evade AI detectors or academic integrity systems. All sources use permissive open licenses (MIT, CC0-1.0, Public Domain, Apache-2.0, CC-BY-4.0, CC-BY-SA-3.0/4.0) with **no Quora or Reddit data**.
+
+## Columns
+
+- `instruction` / `response` / `mode` — plain SFT columns (no command prefix)
+- `command` / `prompt` — optional `/human` mode-triggered format
+- `chosen` / `rejected` — DPO preference columns (populated on MIT editorial rewrite rows)
+- `source`, `license`, `family`, `id`, `language`, `fact_safe` — provenance & safety
+- `style_clean`, `slop_hits`, `sentence_len_std`, `words` — deterministic style-audit stats
 
 ## Summary Statistics
 
