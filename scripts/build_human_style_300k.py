@@ -42,16 +42,25 @@ from src import style
 SKIP_ERRORS = (OSError, RuntimeError, ValueError, KeyError, TypeError, LookupError, ImportError)
 
 TARGETS = {
-    "wiki_auto": 100_000,
+    "wiki_auto": 120_000,
     "asset": 5_000,
-    "paws": 25_000,
-    "rocstories": 85_000,
-    "gutenberg_fiction": 65_000,
+    "paws": 22_000,
+    "rocstories": 80_000,
+    "gutenberg_fiction": 100_000,
     "poetry_greats": 4_000,
-    "gutenberg_poetry": 25_000,
+    "gutenberg_poetry": 40_000,
     "dolly": 5_000,
     "oasst1": 8_000,
 }
+
+
+def _detok(text):
+    t = clean(text)
+    t = re.sub(r"\s+([,.;:!?%)\]])", r"\1", t)
+    t = re.sub(r"([(\[])\s+", r"\1", t)
+    t = re.sub(r"\s+('\w+)\b", r"\1", t)
+    t = re.sub(r'"\s+([^"]+?)\s+"', r'"\1"', t)
+    return t
 
 
 def make_row(rid, cmd, body, answer, family, source, lic, rejected="", fact_safe=True):
@@ -129,9 +138,9 @@ Built strictly for **editorial writing craft, creative writing quality, clarity,
 | Source | License | Role |
 | --- | --- | --- |
 | `blader/humanizer`, `hardikpandya/stop-slop`, `petergyang/no-ai-slop`, `conorbronsdon/avoid-ai-writing` | MIT | Gold `/human /edit`, `/human /keep`, and `/audit` pairs |
-| `chaojiang06/wiki_auto` | CC-BY-SA-3.0 | Plain-English sentence simplification (`/human /plain`) |
+| `GEM/wiki_auto_asset_turk` | CC-BY-SA-3.0 (WikiAuto) | Plain-English sentence simplification (`/human /plain`) |
 | `facebook/asset` | CC-BY-SA-4.0 | Multi-reference human simplification (`/human /plain`) |
-| `paws/labeled_final` (`label == 1`) | CC0-1.0 | Meaning-preserving human paraphrases (`/human /plain`) |
+| `google-research-datasets/paws` (`label == 1`) | CC0-1.0 | Meaning-preserving human paraphrases (`/human /plain`) |
 | `mintujupally/ROCStories` | CC-BY-4.0 | Human 5-sentence short stories (`/human /story`) |
 | `Despina/project_gutenberg` | Public Domain | Non-archaic fiction chunks (`/human /story`) |
 | `yoonholee/poetry-greats-public-domain` & `biglam/gutenberg-poetry-corpus` | CC0-1.0 / PD | Poetry imagery & rhythm (`/human /poem`) |
@@ -189,18 +198,16 @@ def build_300k(out_dir, seed=46, include_hub=True, limits=None):
     if include_hub:
         from datasets import load_dataset
 
-        # 2. WikiAuto (CC-BY-SA-3.0) — up to 100K plain-English simplification pairs
+        # 2. GEM WikiAuto (CC-BY-SA-3.0, Parquet on main, 483,801 train rows)
         try:
-            print("Loading chaojiang06/wiki_auto...", flush=True)
-            ds = load_dataset("chaojiang06/wiki_auto", "manual", split="train", streaming=True)
+            print("Streaming GEM/wiki_auto_asset_turk...", flush=True)
+            ds = load_dataset("GEM/wiki_auto_asset_turk", "wiki_auto_asset_turk", split="train", streaming=True)
             n = 0
             for i, r in enumerate(ds):
                 if n >= caps["wiki_auto"]:
                     break
-                if r.get("alignment_label") not in (1, "1", "aligned", None):
-                    continue
-                src_t = clean(r.get("normal_sentence") or r.get("source") or "")
-                tgt_t = clean(r.get("simple_sentence") or r.get("target") or "")
+                src_t = _detok(r.get("source") or "")
+                tgt_t = _detok(r.get("target") or "")
                 if not src_t or not tgt_t or src_t.casefold() == tgt_t.casefold():
                     continue
                 if BAD_RE.search(src_t) or BAD_RE.search(tgt_t) or not (8 <= len(tgt_t.split()) <= 70):
@@ -208,7 +215,7 @@ def build_300k(out_dir, seed=46, include_hub=True, limits=None):
                 if push(make_row(
                     f"wa-{i}", "/human /plain",
                     f"Rewrite in clearer, simpler English without losing meaning:\n{src_t}",
-                    tgt_t, f"wa-{i}", "chaojiang06/wiki_auto", "CC-BY-SA-3.0",
+                    tgt_t, f"wa-{i}", "GEM/wiki_auto_asset_turk", "CC-BY-SA-3.0",
                     fact_safe=not has_new_numbers(src_t, tgt_t),
                 )):
                     n += 1
@@ -243,8 +250,8 @@ def build_300k(out_dir, seed=46, include_hub=True, limits=None):
 
         # 4. PAWS Wikipedia (CC0-1.0, label==1) — all positive paraphrases
         try:
-            print("Loading paws/labeled_final...", flush=True)
-            ds = load_dataset("paws", "labeled_final", split="train")
+            print("Loading google-research-datasets/paws...", flush=True)
+            ds = load_dataset("google-research-datasets/paws", "labeled_final", split="train")
             n = 0
             for i, r in enumerate(ds):
                 if n >= caps["paws"]:
@@ -259,7 +266,7 @@ def build_300k(out_dir, seed=46, include_hub=True, limits=None):
                 if push(make_row(
                     f"paws-{i}", "/human /plain",
                     f"Paraphrase without changing any fact or relation:\n{s1}",
-                    s2, f"paws-{i}", "paws/labeled_final", "CC0-1.0",
+                    s2, f"paws-{i}", "google-research-datasets/paws", "CC0-1.0",
                     fact_safe=not has_new_numbers(s1, s2),
                 )):
                     n += 1
@@ -305,7 +312,7 @@ def build_300k(out_dir, seed=46, include_hub=True, limits=None):
             ds = load_dataset("Despina/project_gutenberg", "fiction_books_in_chunks", split="train", streaming=True)
             n = 0
             for idx, r in enumerate(ds):
-                if n >= caps["gutenberg_fiction"] or idx > caps["gutenberg_fiction"] * 4:
+                if n >= caps["gutenberg_fiction"] or idx > caps["gutenberg_fiction"] * 6:
                     break
                 txt = clean(r.get("text") or r.get("chunk") or "")
                 if BAD_RE.search(txt) or ARCHAIC_RE.search(txt) or "gutenberg" in txt.lower():
@@ -357,7 +364,7 @@ def build_300k(out_dir, seed=46, include_hub=True, limits=None):
             ds = load_dataset("biglam/gutenberg-poetry-corpus", split="train", streaming=True)
             buf, n = [], 0
             for idx, r in enumerate(ds):
-                if n >= caps["gutenberg_poetry"] or idx > caps["gutenberg_poetry"] * 12:
+                if n >= caps["gutenberg_poetry"] or idx > caps["gutenberg_poetry"] * 15:
                     break
                 ln = clean(r.get("line") or r.get("s") or "")
                 if not ln or BAD_RE.search(ln) or ARCHAIC_RE.search(ln):
