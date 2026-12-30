@@ -1,0 +1,54 @@
+models:
+  instruction: [LiquidAI/LFM2.5-230M, 40cb2ad3b3044d5a41eee083a6103c8b523afa45]
+  base: [LiquidAI/LFM2.5-230M-Base, 9d2be5519834990d30996f878b6771cccbd24f2c]
+  parent_tuned: [Cyrax321/Syllune-1-Write-Exp-v5, ca47ad2f157fdde40bdb1d331cf0f9ce59467035]
+dataset: inkwell-sft-368k-balanced-v7
+hf_dataset: Cyrax321/InkWell-SFT-368K
+experiment: syllune-exp-v7
+seed: 46
+max_new_tokens: 160
+max_length: 1024
+gradient_checkpointing: true
+neftune_noise_alpha: 5.0
+rank: 32
+lora_alpha: 48
+lora_dropout: 0.05
+target_modules: [q_proj, k_proj, v_proj, out_proj, in_proj, w1, w2, w3]
+lr: 0.00004
+lr_scheduler: cosine
+warmup_steps: 0.05
+weight_decay: 0.02
+batch: 16
+micro: 4
+eval_batch: 16
+group_by_length: true
+logging_steps: 20
+epochs: 1
+interval: 150
+patience: 3
+identity_repeat: 5
+replay_rows: 2400
+mode_caps:
+  story: 2400
+  plain: 2400
+  poem: 1200
+  general: 1800
+  summary: 800
+  edit: 45
+  keep: 7
+  audit: 10
+mode_upsample:
+  edit: 10
+  keep: 10
+  audit: 10
+dpo:
+  enabled: true
+  beta: 0.1
+  lr: 0.000008
+  epochs: 1
+  batch: 8
+  micro: 2
+  max_pairs: 800
+  sample_temp: 0.8
+  max_new_tokens: 160
+  max_length_ratio: 1.35
