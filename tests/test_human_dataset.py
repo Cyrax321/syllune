@@ -30,3 +30,13 @@ def test_format_audit_report():
     )
     assert "cliche_words" in slop
     assert "meta_commentary" in slop
+
+
+def test_build_300k_local_only(tmp_path):
+    from scripts.build_human_style_300k import build_300k
+
+    stats = build_300k(tmp_path, include_hub=False)
+    assert stats["total_rows"] >= 60
+    assert (tmp_path / "README.md").is_file()
+    assert (tmp_path / "manifest.json").is_file()
+    assert list((tmp_path / "data" / "train").glob("*.parquet"))
