@@ -13,6 +13,7 @@ Syllune is the model family. The first planned checkpoint, `Syllune-1-Write`, is
 | `v4` | `Cyrax321/Syllune-1-Write-Exp-v4` (`271911b`) | `configs/exp_v4.yaml` | 68.7% *(n=115)* | **0/3** | **4/8** | **0.9%** | 0/3 |
 | `v4b` | `Cyrax321/Syllune-1-Write-Exp-v4b` (`2b2e61c`) | Stage-2 ID polish on `v4` | 65.2% *(n=115)* | **0/3** | 3/8 | 23.5% | **3/3** |
 | `v5` | `Cyrax321/Syllune-1-Write-Exp-v5` (`ca47ad2`) | `configs/exp_v5.yaml` (LoRA SFT+DPO, **winner**) | 67.8% *(n=115)* | **0/3** | **4/8** | **0.0%** | **3/3** |
+| `v5b` | `Cyrax321/Syllune-1-Write-Exp-v5b` (`91e13ca`) | `configs/exp_v5b.yaml` (NEFTune + length-matched DPO) | 62.6% *(n=115)* | **0/3** | 3/8 | 5.2% | **3/3** |
 | `v6` | `Cyrax321/Syllune-1-Write-Exp-v6` | `configs/exp_v6.yaml` (Full-FT SFT) | 53.9% *(n=115)* | **0/3** | 3/8 | 1.7% | **3/3** |
 
 See [EXPERIMENTS.md](EXPERIMENTS.md) and [reports/evaluation.md](reports/evaluation.md) for the full ablation tables, McNemar stats, and charts.

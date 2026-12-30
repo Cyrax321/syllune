@@ -11,13 +11,15 @@ Every run is an **isolated experimental checkpoint** until it passes all quality
 | `v4` | `configs/exp_v4.yaml` | `writing-nc-v4` | `MyDrive/syllune/syllune-exp-v4/` | `Cyrax321/Syllune-1-Write-Exp-v4` | Complete (best overall quality: sci 0/3, JFLEG 4/8, lint 0.9%, ctrl 2/5, missA 2/6; format 68.7%, ID 0/3) |
 | `v4b` | Stage-2 polish on `v4` | unified `identity.py` + `v4` replay | `MyDrive/syllune/syllune-exp-v4b/` | `Cyrax321/Syllune-1-Write-Exp-v4b` | Complete (`ID 3/3 PASS`, sci 0/3; high-LR Stage-2 regressed lint 0.9%→23.5% & ctrl 2/5→0/5) |
 | `v5` | `configs/exp_v5.yaml` | `writing-nc-v5` + on-policy DPO | `MyDrive/syllune/syllune-exp-v5/` | `Cyrax321/Syllune-1-Write-Exp-v5` | **WINNER (`8.3/10`)**: `0.0%` lint (`0/115`), `0/3` sci, `4/8` JFLEG, `3/3` ID, eval `2.3950`, fmt `67.8%` / `81%` shared-21 |
+| `v5b` | `configs/exp_v5b.yaml` | `writing-nc-v5b` (`2,221` train, no `creative_extra`) + length-matched DPO | `MyDrive/syllune/syllune-exp-v5b/` | `Cyrax321/Syllune-1-Write-Exp-v5b` | Complete (`sft` promoted: `0/3` sci, `3/3` ID, `rep 0.043`, `fmt 62.6%`, `81%` shared-21; `dpo` hit `rep 0.037`, `ctrl 2/5`, `missA 2/6`, `JFLEG 4/8`) |
 | `v6` | `configs/exp_v6.yaml` | `writing-nc-v6` (`3,941` train, no `creative_extra`) + 2-round DPO | `MyDrive/syllune/syllune-exp-v6/` | `Cyrax321/Syllune-1-Write-Exp-v6` | Complete (Full-FT SFT won `rank=87.33`: lowest eval `2.2410`, `3/3` ID, `0/3` sci, `1.7%` lint, fmt `53.9%`; DPO R1/R2 collapsed) |
 | `Syllune-2` | `1.5B–3B`+ QLoRA | shared corpus + length-matched LoRA DPO | `MyDrive/syllune/syllune-2-write/` | TBD | Next phase scaling ablation (using 133.76 Colab compute units) |
 
 `src/hub.py` refuses public or non-empty HF repositories so previous backups cannot be overwritten.
 
 Figures and tables are also tracked in [reports/evaluation.md](reports/evaluation.md):
-- [ablation_v2_v6.png](reports/figures/ablation_v2_v6.png) — final 4-panel `v2`–`v6` ablation chart
+- [ablation_v2_v5b_v6.png](reports/figures/ablation_v2_v5b_v6.png) — latest 7-run `v2`–`v6` ablation chart
+- [ablation_v2_v6.png](reports/figures/ablation_v2_v6.png) — 6-run ablation chart
 - [ablation_v2_v5.png](reports/figures/ablation_v2_v5.png) — 5-run ablation chart
 - [ablation_v2_v3_v4_v4b.png](reports/figures/ablation_v2_v3_v4_v4b.png) — earlier 4-run ablation chart
 - [ablation_v2_v3_v4.png](reports/figures/ablation_v2_v3_v4.png) — earlier `v2`/`v3`/`v4` ablation chart
@@ -109,6 +111,13 @@ Promote a checkpoint only when it beats `LiquidAI/LFM2.5-230M` (`instruction`) o
 - **Stage 3 (`dpo_r2`, `1,036` pairs, `130` steps, `484.1s`, `w=51.35` vs `rej=94.97`, margins `+10` to `+20`):** severe **off-manifold collapse** — `format=9.6%`, `lint=71.3%`, `rep=0.529`, `missA=5/6`, probe 3 degenerated to `"I'm a 1st, 2nd, 3rd, 4th, 5th..."`, `rank=8.53`.
 - **HF backup (`sft` winner):** `Cyrax321/Syllune-1-Write-Exp-v6`.
 - **Key paper finding:** At `230M` parameters, **LoRA (`v5`) strictly dominated Full-FT (`v6`)** — Full-FT achieved lower cross-entropy loss (`2.2410` vs `2.3950`) yet **worse instruction-following (`53.9%` vs `67.8%`)**, higher verbosity (`28.0w` vs `21.9w`), and catastrophically collapsed under unregularized 2-round DPO with length-imbalanced pairs. For `Syllune-2-Write`, keep **LoRA/QLoRA regularization, explicit word-cap/length-matched DPO pairs, and single-round DPO**.
+
+### `v5b` (`syllune-exp-v5b`) — NEFTune `5.0` + length-matched LoRA DPO ablation
+- **Setup:** `creative_extra.jsonl` was `False`, so `writing-nc-v5b` matched `v5` exactly (`train: 2,221 + 144 identity = 2,365`). Same `r=32/alpha=48`, `82` LoRA layers, `1024` ctx, `gradient_checkpointing`, `neftune_noise_alpha=5.0`, `lr=6e-5`, `weight_decay=0.02`.
+- **Stage A (`sft` — auto-selected winner, `rank=99.31`):** `eval_loss: 2.4046`, `756.1s`, peak VRAM `4.62 GiB`. Full-115: format `62.6%` (`7W/29L`, `p=0.00031`), ctrl `1/5`, lint `5.2%`, sci **`0/3`**, JFLEG `3/8`, missA `3/6`, mean words **`19.3`**, rep **`0.043`**, **`3/3 PASS` identity**. Shared-21: **`17/21 (81%)`**, lint **`0.0%`**, sci **`0/3`**, rep **`0.036`**.
+- **Stage B (`dpo`, `max_length_ratio=1.35`, `453` pairs, `692` length-mismatched dropped, `57` steps, `181.9s`):** **zero verbosity collapse**, all 27 per-category reward margins positive (`identity: +4.51`, `brainstorm: +2.85`, `rewrite: +2.39`). Improved `lint` `5.2% → 3.5%`, `JFLEG` `3/8 → 4/8`, `ctrl` `1/5 → 2/5`, `missA` `3/6 → 2/6`, and `rep` `0.043 → 0.037` *(lowest full-run repetition!)* while keeping `3/3 PASS` identity (`sci` moved `0/3 → 2/3`, `fmt` `62.6% → 59.1%`, `rank=92.40`).
+- **HF backup (`sft` winner):** `Cyrax321/Syllune-1-Write-Exp-v5b` (`91e13ca1cbdf4ab1a24053aef9a0bef2aa09e672`).
+- **Takeaway:** `max_length_ratio=1.35` completely eliminated `v6`'s DPO verbosity collapse and drove repetition down to **`0.037`**. Adding NEFTune to `v5`'s LoRA SFT didn't beat `v5`'s **`0.0%` lint / `2.3950` eval / `67.8%` fmt**, confirming **`v5` (`8.3/10`)** as the `Syllune-1-Write` (`230M`) champion.
 
 ## Technical Gotchas (Do Not Regress)
 - **`torchao` incompatibility in Colab (`peft==0.19.0`):** Colab ships `torchao==0.10.0`, which causes `peft.import_utils.is_torchao_available()` to raise `ImportError`. Both `train_syllune.ipynb` cell 5 (uninstall + `importlib.invalidate_caches()` + `cache_clear()`) and `src/training.py` / `src/export.py` (`disable_incompatible_torchao`) guard this.
