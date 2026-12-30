@@ -15,6 +15,7 @@ Syllune is the model family. The first planned checkpoint, `Syllune-1-Write`, is
 | `v5` | `Cyrax321/Syllune-1-Write-Exp-v5` (`ca47ad2`) | `configs/exp_v5.yaml` (LoRA SFT+DPO, **winner**) | 67.8% *(n=115)* | **0/3** | **4/8** | **0.0%** | **3/3** |
 | `v5b` | `Cyrax321/Syllune-1-Write-Exp-v5b` (`91e13ca`) | `configs/exp_v5b.yaml` (NEFTune + length-matched DPO) | 62.6% *(n=115)* | **0/3** | 3/8 | 5.2% | **3/3** |
 | `v6` | `Cyrax321/Syllune-1-Write-Exp-v6` | `configs/exp_v6.yaml` (Full-FT SFT) | 53.9% *(n=115)* | **0/3** | 3/8 | 1.7% | **3/3** |
+| `v6b` | `Cyrax321/Syllune-1-Write-Exp-v6b` | `configs/exp_v6b.yaml` (Full-FT + LM-DPO) | 67.8% *(n=115)* | 1/3 | **4/8** | 7.8% | **3/3** |
 
 See [EXPERIMENTS.md](EXPERIMENTS.md) and [reports/evaluation.md](reports/evaluation.md) for the full ablation tables, McNemar stats, and charts.
 

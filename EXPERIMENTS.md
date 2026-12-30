@@ -12,13 +12,15 @@ Every run is an **isolated experimental checkpoint** until it passes all quality
 | `v4b` | Stage-2 polish on `v4` | unified `identity.py` + `v4` replay | `MyDrive/syllune/syllune-exp-v4b/` | `Cyrax321/Syllune-1-Write-Exp-v4b` | Complete (`ID 3/3 PASS`, sci 0/3; high-LR Stage-2 regressed lint 0.9%→23.5% & ctrl 2/5→0/5) |
 | `v5` | `configs/exp_v5.yaml` | `writing-nc-v5` + on-policy DPO | `MyDrive/syllune/syllune-exp-v5/` | `Cyrax321/Syllune-1-Write-Exp-v5` | **WINNER (`8.3/10`)**: `0.0%` lint (`0/115`), `0/3` sci, `4/8` JFLEG, `3/3` ID, eval `2.3950`, fmt `67.8%` / `81%` shared-21 |
 | `v5b` | `configs/exp_v5b.yaml` | `writing-nc-v5b` (`2,221` train, no `creative_extra`) + length-matched DPO | `MyDrive/syllune/syllune-exp-v5b/` | `Cyrax321/Syllune-1-Write-Exp-v5b` | Complete (`sft` promoted: `0/3` sci, `3/3` ID, `rep 0.043`, `fmt 62.6%`, `81%` shared-21; `dpo` hit `rep 0.037`, `ctrl 2/5`, `missA 2/6`, `JFLEG 4/8`) |
-| `v6` | `configs/exp_v6.yaml` | `writing-nc-v6` (`3,941` train, no `creative_extra`) + 2-round DPO | `MyDrive/syllune/syllune-exp-v6/` | `Cyrax321/Syllune-1-Write-Exp-v6` | Complete (Full-FT SFT won `rank=87.33`: lowest eval `2.2410`, `3/3` ID, `0/3` sci, `1.7%` lint, fmt `53.9%`; DPO R1/R2 collapsed) |
-| `Syllune-2` | `1.5B–3B`+ QLoRA | shared corpus + length-matched LoRA DPO | `MyDrive/syllune/syllune-2-write/` | TBD | Next phase scaling ablation (using 133.76 Colab compute units) |
+| `v6` | `configs/exp_v6.yaml` | `writing-nc-v6` (`3,941` train, no `creative_extra`) + 2-round DPO | `MyDrive/syllune/syllune-exp-v6/` | `Cyrax321/Syllune-1-Write-Exp-v6` | Complete (Full-FT SFT won `rank=87.33`: lowest eval `2.2410`, `3/3` ID, `0/3` sci, `1.7%` lint, fmt `53.9%`; unmatched DPO R1/R2 collapsed) |
+| `v6b` | `configs/exp_v6b.yaml` | `writing-nc-v5b` (`2,221` train, shared w/ `v5b`) + length-matched DPO | `MyDrive/syllune/syllune-exp-v6b/` | `Cyrax321/Syllune-1-Write-Exp-v6b` | Complete (**DPO jumped fmt `47.0% → 67.8%` [`+20.8 pts`]**, `4/8` JFLEG, `3/3` ID, `rep 0.056`, `lint 7.8%`, `sci 1/3`) |
+| `Syllune-2` | `1.5B–3B`+ QLoRA | `creative_extra.jsonl` + `/human` mode + length-matched LoRA DPO | `MyDrive/syllune/syllune-2-write/` | TBD | Next phase scaling ablation (using 133.76 Colab compute units) |
 
 `src/hub.py` refuses public or non-empty HF repositories so previous backups cannot be overwritten.
 
 Figures and tables are also tracked in [reports/evaluation.md](reports/evaluation.md):
-- [ablation_v2_v5b_v6.png](reports/figures/ablation_v2_v5b_v6.png) — latest 7-run `v2`–`v6` ablation chart
+- [ablation_v2_v6b.png](reports/figures/ablation_v2_v6b.png) — final 8-run `v2`–`v6b` ablation chart
+- [ablation_v2_v5b_v6.png](reports/figures/ablation_v2_v5b_v6.png) — 7-run ablation chart
 - [ablation_v2_v6.png](reports/figures/ablation_v2_v6.png) — 6-run ablation chart
 - [ablation_v2_v5.png](reports/figures/ablation_v2_v5.png) — 5-run ablation chart
 - [ablation_v2_v3_v4_v4b.png](reports/figures/ablation_v2_v3_v4_v4b.png) — earlier 4-run ablation chart
@@ -118,6 +120,15 @@ Promote a checkpoint only when it beats `LiquidAI/LFM2.5-230M` (`instruction`) o
 - **Stage B (`dpo`, `max_length_ratio=1.35`, `453` pairs, `692` length-mismatched dropped, `57` steps, `181.9s`):** **zero verbosity collapse**, all 27 per-category reward margins positive (`identity: +4.51`, `brainstorm: +2.85`, `rewrite: +2.39`). Improved `lint` `5.2% → 3.5%`, `JFLEG` `3/8 → 4/8`, `ctrl` `1/5 → 2/5`, `missA` `3/6 → 2/6`, and `rep` `0.043 → 0.037` *(lowest full-run repetition!)* while keeping `3/3 PASS` identity (`sci` moved `0/3 → 2/3`, `fmt` `62.6% → 59.1%`, `rank=92.40`).
 - **HF backup (`sft` winner):** `Cyrax321/Syllune-1-Write-Exp-v5b` (`91e13ca1cbdf4ab1a24053aef9a0bef2aa09e672`).
 - **Takeaway:** `max_length_ratio=1.35` completely eliminated `v6`'s DPO verbosity collapse and drove repetition down to **`0.037`**. Adding NEFTune to `v5`'s LoRA SFT didn't beat `v5`'s **`0.0%` lint / `2.3950` eval / `67.8%` fmt**, confirming **`v5` (`8.3/10`)** as the `Syllune-1-Write` (`230M`) champion.
+
+### `v6b` (`syllune-exp-v6b`) — Controlled Full-FT + NEFTune + length-matched DPO (`dpo` promoted; major DPO finding)
+- **Setup:** Exact same `writing-nc-v5b` (`train: 2,221 + 144 identity`) as `v5b`. Full-FT (`229.7M` params), `lr=8e-6`, `weight_decay=0.03`, `neftune_noise_alpha=5.0`, `1024` ctx, `gradient_checkpointing`, `592` steps (`694.2s`, peak VRAM `7.13 GiB`).
+- **Stage A (`sft`, `eval_loss: 2.4348`, `rank=86.90`):** fmt `47.0%`, lint `4.3%`, sci **`0/3`**, JFLEG **`4/8`**, ctrl **`2/5`**, missA `3/6`, w `28.9`, rep **`0.030`**, **`3/3 PASS` ID**.
+- **Stage B (`dpo` — auto-selected winner, `rank=98.19`, `385` pairs, `740` length-mismatched dropped, `w=56.18 vs rej=56.42`, `49` steps, `lr=4e-6`):**
+  - **Headline paper result:** Exact length matching (`56.18w vs 56.42w`) turned `v6`'s catastrophic DPO collapse (`53.9% → 12.2%`, `-41.7 pts`) into a **`+20.8 pt` format jump (`47.0% → 67.8%`!)**, lowering words `28.9 → 24.4` while keeping **`4/8` JFLEG** and **`3/3 PASS` ID** (`wins=9, losses=25, p=0.00904` vs `instruction`; all 23 per-category reward margins positive!).
+  - Full-115: fmt `67.8%` `[58.8,75.7]`, ctrl `0/5`, lint `7.8%`, sci `1/3`, JFLEG `4/8`, missA `4/6`, rep `0.056`, **`3/3` ID**. Shared-21: fmt `15/21 (71%)`, lint `9.5%`, JFLEG `4/8`, sci `1/3`, missA `3/3`, rep **`0.035`**.
+- **HF backup (`dpo` winner):** `Cyrax321/Syllune-1-Write-Exp-v6b`.
+- **Final `230M` verdict:** **`v5` (`ca47ad2`, `8.3/10`)** remains the undisputed `Syllune-1-Write` (`230M`) champion — tying `v6b` on full-115 format (`67.8%`), JFLEG (`4/8`), and identity (`3/3`), while beating `v6b` on lint (`0.0%` vs `7.8%`), science (`0/3` vs `1/3`), missing anchors (`3/6` vs `4/6`), shared-21 format (`81%` vs `71%`), and eval loss (`2.3950` vs `2.4348`).
 
 ## Technical Gotchas (Do Not Regress)
 - **`torchao` incompatibility in Colab (`peft==0.19.0`):** Colab ships `torchao==0.10.0`, which causes `peft.import_utils.is_torchao_available()` to raise `ImportError`. Both `train_syllune.ipynb` cell 5 (uninstall + `importlib.invalidate_caches()` + `cache_clear()`) and `src/training.py` / `src/export.py` (`disable_incompatible_torchao`) guard this.
