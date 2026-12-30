@@ -142,8 +142,13 @@ def build_pairs(
     temperature=0.8,
     max_new_tokens=160,
     seed=46,
+    max_length_ratio=None,
 ):
-    """Sample on-policy negatives strictly from train_rows + identity.EXAMPLES."""
+    """Sample on-policy negatives strictly from train_rows + identity.EXAMPLES.
+
+    When max_length_ratio is set (e.g. 1.35), drop length-mismatched non-identity
+    pairs so DPO improves quality/format/repetition without verbosity reward-hacking.
+    """
     rng = random.Random(seed)
     pool = list(train_rows)
     rng.shuffle(pool)
@@ -153,9 +158,10 @@ def build_pairs(
 
     pairs = []
     tag_counts = Counter()
+    dropped_length = 0
     model.eval()
     model.config.use_cache = True
-    sample_limit = min(len(candidates), max_pairs * 2)
+    sample_limit = min(len(candidates), max_pairs * 3)
 
     for start in range(0, sample_limit, batch_size):
         if len(pairs) >= max_pairs:
@@ -168,11 +174,21 @@ def build_pairs(
         for row, rej in zip(chunk, outputs, strict=True):
             is_id = bool(row.get("_is_identity"))
             tags = tag_failure(row["prompt"], row["answer"], rej, is_identity=is_id)
-            if not tags and is_id:
-                continue
             if not tags:
-                # Keep a small fraction of slightly different clean drafts only if really short on pairs
                 continue
+            cw, rw = len(row["answer"].split()), len(rej.split())
+            # Guard against DPO verbosity/brevity reward-hacking (except explicit limit violations & identity)
+            if (
+                max_length_ratio is not None
+                and not is_id
+                and "limit_violation" not in tags
+                and "line_collapse" not in tags
+                and "prompt_echo" not in tags
+            ):
+                ratio = max(cw, rw) / max(1, min(cw, rw))
+                if ratio > max_length_ratio:
+                    dropped_length += 1
+                    continue
             try:
                 enc_w = data.encode(tok, {"prompt": row["prompt"], "answer": row["answer"]}, max_length)
                 enc_l = data.encode(tok, {"prompt": row["prompt"], "answer": rej}, max_length)
@@ -184,14 +200,16 @@ def build_pairs(
                     "tags": tags,
                     "chosen": enc_w,
                     "rejected": enc_l,
-                    "chosen_words": len(row["answer"].split()),
-                    "rejected_words": len(rej.split()),
+                    "chosen_words": cw,
+                    "rejected_words": rw,
                 }
             )
             for t in tags:
                 tag_counts[t] += 1
             if len(pairs) >= max_pairs:
                 break
+    if dropped_length:
+        tag_counts["_dropped_length_mismatch"] = dropped_length
 
     # Add deterministic wrong-creator contrast pairs for identity hardening
     wrong_creators = [

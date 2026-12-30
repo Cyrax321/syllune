@@ -90,3 +90,13 @@ def test_exp_v6_config():
     assert cfg["neftune_noise_alpha"] == 5.0
     assert cfg["dpo_r1"]["max_pairs"] == 1500
     assert cfg["dpo_r2"]["max_pairs"] == 1000
+
+
+def test_exp_v5b_config():
+    cfg = yaml.safe_load(Path("configs/exp_v5b.yaml").read_text())
+    assert cfg["experiment"] == "syllune-exp-v5b"
+    assert cfg["rank"] == 32
+    assert cfg["lora_alpha"] == 48
+    assert cfg["lr"] == 6e-5
+    assert cfg["neftune_noise_alpha"] == 5.0
+    assert cfg["dpo"]["max_length_ratio"] == 1.35
