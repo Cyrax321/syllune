@@ -1,54 +1,49 @@
-"""Anti-slop writing-craft metrics, /human control-token tagging, and style auditing.
+"""Anti-slop writing-craft metrics, /human control-token tagging, and universal dataset loader.
 
-Distilled from public editorial style guides:
-- Wikipedia:Signs of AI writing (WP:AISIGNS)
-- conorbronsdon/avoid-ai-writing
-- hardikpandya/stop-slop
-- petergyang/no-ai-slop
+Loads the MIT-licensed rules and pairs compiled in data/human_style/ from:
+- blader/humanizer (MIT)
+- hardikpandya/stop-slop (MIT)
+- petergyang/no-ai-slop (MIT)
+- conorbronsdon/avoid-ai-writing (MIT)
 
 Focused strictly on prose clarity, specificity, rhythm variety, and cutting
 formulaic filler — not on detector evasion.
 """
 
+import json
 import re
 import statistics
+from pathlib import Path
 
 HUMAN_PREFIX = "/human "
+DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "human_style"
 
 SYSTEM_SKILL = (
     "Write like a direct, thoughtful human editor. "
     "Cut filler, throat-clearing openers, and tidy wrap-ups. "
     "Avoid cliché buzzwords (delve, tapestry, landscape, beacon, testament, vibrant, "
     "pivotal, crucial, robust, game-changing, unprecedented, foster, underscore, realm). "
-    "Avoid binary-contrast setups ('not just X, it's Y'), forced triplets, and overuse of em dashes. "
+    "Avoid binary-contrast setups ('not just X, it's Y'), forced triplets, false ranges, "
+    "inflated significance, and overuse of em dashes. "
     "Prefer concrete nouns, active voice, varied sentence lengths, and exact given facts."
 )
 
-SLOP_WORDS = (
-    "delve",
-    "tapestry",
-    "landscape",
-    "beacon",
-    "testament",
-    "vibrant",
-    "pivotal",
-    "crucial",
-    "robust",
-    "paramount",
-    "game-changing",
-    "unprecedented",
-    "foster",
-    "underscore",
-    "enhance",
-    "intricate",
-    "realm",
-    "multifaceted",
-    "catalyst",
-    "nexus",
-    "seamlessly",
-    "ever-evolving",
-    "navigate the complexities",
+_DEFAULT_SLOP_WORDS = (
+    "delve", "tapestry", "landscape", "beacon", "testament", "vibrant",
+    "pivotal", "crucial", "robust", "paramount", "game-changing", "unprecedented",
+    "foster", "underscore", "enhance", "intricate", "realm", "multifaceted",
+    "catalyst", "nexus", "seamlessly", "ever-evolving", "navigate the complexities",
 )
+
+
+def _load_banned_words():
+    rules_path = DATA_DIR / "anti_slop_rules.json"
+    if rules_path.is_file():
+        return tuple(json.loads(rules_path.read_text())["banned_words"])
+    return _DEFAULT_SLOP_WORDS
+
+
+SLOP_WORDS = _load_banned_words()
 
 SLOP_LEXICON_RE = re.compile(
     r"\b(?:" + "|".join(re.escape(w) for w in SLOP_WORDS) + r")(?:s|ed|ing)?\b",
@@ -65,12 +60,14 @@ STRUCTURAL_PATTERNS = {
     "throat_clearing": re.compile(
         r"(?:^|[.!?]\s+)(?:in today(?:'s|s) fast[- ]paced|"
         r"it(?:'s| is) (?:important|worth) (?:to note|noting)|"
+        r"here(?:'s| is) the thing[:\s]|"
         r"at its core,|fundamentally,|in conclusion,|overall,|ultimately, this)",
         re.IGNORECASE,
     ),
     "meta_commentary": re.compile(
         r"\b(?:let(?:'s| us) (?:dive|explore)|now, let(?:'s| us)|"
-        r"here(?:'s| is) why it matters|what nobody tells you)\b",
+        r"here(?:'s| is) why (?:it|that) matters|what nobody tells you|"
+        r"let that sink in)\b",
         re.IGNORECASE,
     ),
     "false_agency": re.compile(
@@ -79,8 +76,24 @@ STRUCTURAL_PATTERNS = {
         r"the market rewards)\b",
         re.IGNORECASE,
     ),
+    "false_range": re.compile(
+        r"\bfrom\s+(?:intimate|humble|small|the\s+big\s+bang|local)\s+[^.!?]{2,40}\s+to\s+[^.!?]{2,40}\b",
+        re.IGNORECASE,
+    ),
+    "inflated_significance": re.compile(
+        r"\b(?:pivotal moment in the history of|enduring legacy|"
+        r"reflects broader trends|played a crucial role in shaping|"
+        r"stands as a testament|marks a pivotal moment)\b",
+        re.IGNORECASE,
+    ),
+    "rule_of_three": re.compile(
+        r"\b[a-z]{4,}(?:ive|able|ible|ful|ous|al|ic|ing),\s+"
+        r"[a-z]{4,}(?:ive|able|ible|ful|ous|al|ic|ing),?\s+and\s+"
+        r"[a-z]{4,}(?:ive|able|ible|ful|ous|al|ic|ing)\b",
+        re.IGNORECASE,
+    ),
     "assistant_boilerplate": re.compile(
-        r"\b(?:as an ai|i(?:'m| am) an ai|language model)\b",
+        r"\b(?:as an ai|i(?:'m| am) an ai|language model|great question(?=[!.])|i hope this helps)\b",
         re.IGNORECASE,
     ),
 }
@@ -140,12 +153,27 @@ def summarize_style(texts):
     total_em = sum(a["em_dash_count"] for a in audits)
     return {
         "count": len(audits),
-        "clean_style_pct": round(100.0 * sum(a["is_clean_human_style"] for a in audits) / len(audits), 1),
+        "clean_style_pct": round(
+            100.0 * sum(a["is_clean_human_style"] for a in audits) / len(audits), 1
+        ),
         "slop_per_1k": round(1000.0 * total_slop / max(1, total_words), 2),
         "anti_pattern_hits": total_anti,
         "em_dash_per_100w": round(100.0 * total_em / max(1, total_words), 2),
-        "mean_sentence_std": round(statistics.mean(a["sentence_len_std"] for a in audits), 2),
+        "mean_sentence_std": round(
+            statistics.mean(a["sentence_len_std"] for a in audits), 2
+        ),
     }
+
+
+def load_style_pairs(strict_facts=True, include_preserve=True):
+    """Load universal MIT anti-slop pairs from data/human_style/style_pairs.jsonl."""
+    path = DATA_DIR / "style_pairs.jsonl"
+    rows = [json.loads(ln) for ln in path.read_text().splitlines() if ln.strip()]
+    if strict_facts:
+        rows = [r for r in rows if r.get("fact_safe", True)]
+    if not include_preserve:
+        rows = [r for r in rows if r.get("kind") != "preserve"]
+    return rows
 
 
 def wrap_human_rows(rows, min_words=12, min_sent_std=1.5):

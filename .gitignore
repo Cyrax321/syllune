@@ -7,4 +7,5 @@ outputs/
 *.pt
 *.bin
 *.jsonl
+!data/human_style/*.jsonl
 data/private/

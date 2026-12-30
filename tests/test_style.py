@@ -54,3 +54,22 @@ def test_wrap_human_rows_and_summary():
     assert agg["count"] == 2
     assert agg["clean_style_pct"] == 50.0
     assert agg["slop_per_1k"] > 0
+
+
+def test_extra_patterns_and_universal_dataset():
+    slop = (
+        "From intimate local gatherings to global movements, this marks a pivotal moment "
+        "in the history of innovative, transformative, and groundbreaking tools. Great question!"
+    )
+    res = style.audit(slop)
+    assert res["anti_patterns"]["false_range"] >= 1
+    assert res["anti_patterns"]["inflated_significance"] >= 1
+    assert res["anti_patterns"]["rule_of_three"] >= 1
+    assert res["anti_patterns"]["assistant_boilerplate"] >= 1
+
+    all_pairs = style.load_style_pairs(strict_facts=False)
+    safe_pairs = style.load_style_pairs(strict_facts=True)
+    assert len(all_pairs) == 55
+    assert 48 <= len(safe_pairs) < len(all_pairs)
+    assert all(p["license"] == "MIT" for p in all_pairs)
+    assert all(p["prompt"].startswith(style.HUMAN_PREFIX) for p in all_pairs)
